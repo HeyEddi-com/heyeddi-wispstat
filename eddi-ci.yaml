@@ -1,0 +1,42 @@
+# HeyEddi CI policy: https://ci.heyeddi.com/docs#policy
+# Contract: https://cihook.heyeddi.com/api/public/eddi-ci-policy
+# Profile: lowest cost. Each knob below is set to its cheapest useful value.
+
+version: "1.0"
+
+policy:
+  # Fork PRs never spend review budget.
+  allow_external_prs: false
+
+ai_review:
+  # Review once, after every GitHub check passes. A red or stuck CI run spends nothing.
+  wait_for_ci: true
+  wait_for_ci_max_minutes: 60
+  wait_for_ci_grace_seconds: 90
+  # Ignored while wait_for_ci is on; off so a failing head never bills a review.
+  on_ci_failure: false
+  # Green checks add little to the review; skip the extra fetch and the bigger pack.
+  include_ci_in_review: false
+  # Cost caps: fewer validator retries, fewer automatic reviews per PR.
+  # `/heyeddi review` still works after the cap.
+  validation_max_attempts: 3
+  max_auto_reviews_per_pr: 3
+  # Smaller review packs: diff only, one graph hop (direct callers), no gap-fill wave.
+  related_context: false
+  graph_neighbor_hops: 1
+  coverage_gap_fill: false
+  review_scope_mode: auto
+  review_presentation_files: false
+  # No paid extras.
+  test_generation: "off"
+  self_heal:
+    mode: "off"
+    max_attempts: 1
+    allow_push: false
+  # Free, or billed only when someone asks: kept on.
+  reply_comments: true
+  pr_status_labels: true
+  structural_notes: true
+
+# No sealed Spot jobs. CI, if any, lives in .github/workflows/.
+pipeline: {}
