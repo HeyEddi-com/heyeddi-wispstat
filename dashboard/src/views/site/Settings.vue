@@ -28,7 +28,7 @@
       <p class="hint">Agent access: create a read API key and point the Wispstat MCP at this Worker (see <code>mcp/README.md</code>).</p>
       <label><input v-model="site.upgrade_direct" type="checkbox" /> Upgrade a Direct first touch when a later visit has a source</label>
       <label><input v-model="site.consent_mode" type="checkbox" /> Consented mode (requires your own banner + ws-consent.js)</label>
-      <p v-if="site.consent_mode" style="color:#a60">Consented mode stores a first-party ID. Use ws-consent.js and obtain legal consent first.</p>
+      <p v-if="site.consent_mode" class="hint">Consented mode stores a first-party ID. Use ws-consent.js and obtain legal consent first.</p>
       <button type="submit">Save settings</button>
     </form>
     <form class="card" @submit.prevent="saveProps">
@@ -39,7 +39,7 @@
     </form>
     <section class="card share">
       <h2>Share with a client</h2>
-      <p class="hint">Creates a read-only link they can open or iframe. Shown once — copy it now.</p>
+      <p class="hint">Creates a link they can open or iframe. It shows visitors, pageviews and revenue only. Shown once. Copy it now.</p>
       <label>Label <input v-model="shareLabel" placeholder="Acme client" /></label>
       <button type="button" @click="createShareLink" :disabled="sharing">
         {{ sharing ? 'Creating…' : 'Create share link' }}
@@ -204,7 +204,7 @@ async function createShareLink() {
       method: 'POST',
       body: JSON.stringify({
         label: shareLabel.value || 'Client share',
-        kind: 'read',
+        kind: 'share',
         allowed_origins: [],
       }),
     });

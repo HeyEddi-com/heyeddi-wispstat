@@ -2,6 +2,7 @@
  * Main Worker entry point
  */
 
+import { frameableEmbed } from './lib/embed-headers';
 import { Hono } from 'hono';
 import type { Env } from './lib/types';
 import { handleCollector } from './collector';
@@ -22,12 +23,20 @@ app.get('/health', (c) => {
 });
 
 // Collector endpoint
+function execCtx(c: { executionCtx: Pick<ExecutionContext, 'waitUntil'> }): Pick<ExecutionContext, 'waitUntil'> | undefined {
+  try {
+    return c.executionCtx;
+  } catch {
+    return undefined;
+  }
+}
+
 app.post('/e', async (c) => {
-  return handleCollector(c.req.raw, c.env);
+  return handleCollector(c.req.raw, c.env, execCtx(c));
 });
 
 app.options('/e', async (c) => {
-  return handleCollector(c.req.raw, c.env);
+  return handleCollector(c.req.raw, c.env, execCtx(c));
 });
 
 app.post('/a', async (c) => {
@@ -91,7 +100,7 @@ app.all('*', async (c) => {
   if (!c.env.ASSETS) {
     return c.json({ error: { code: 'not_found', message: 'Not found' } }, 404);
   }
-  return c.env.ASSETS.fetch(c.req.raw);
+  return frameableEmbed(c.req.raw, await c.env.ASSETS.fetch(c.req.raw));
 });
 
 export { app };

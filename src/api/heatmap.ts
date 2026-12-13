@@ -55,7 +55,7 @@ export async function heatmapForDay(env: Env, site: Site, day: string, pathFilte
     const rows = await env.INGEST.prepare(`
       SELECT name, path, COUNT(*) AS n
       FROM ${ev}
-      WHERE sid = ? AND k = 1 AND name IS NOT NULL
+      WHERE sid = ? AND k IN (1, 2) AND name IS NOT NULL
         AND (name LIKE 'hm.%' OR name LIKE 'scroll.%')
         AND (? IS NULL OR path = ?)
       GROUP BY name, path
@@ -119,8 +119,10 @@ export async function heatmapForDay(env: Env, site: Site, day: string, pathFilte
     grid.push({ gx: Number(gx), gy: Number(gy), clicks });
   }
 
+  const domains = JSON.parse(site.domains || '[]') as string[];
   return {
     day,
+    host: domains[0] || '',
     path: focusPath,
     grid_size: HEAT_GRID,
     source,

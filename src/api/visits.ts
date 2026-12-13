@@ -4,6 +4,7 @@
 
 import type { Env, Site } from '../lib/types';
 import { errorResponse, getLocalDate } from '../lib/utils';
+import { shiftDate } from '../lib/dates';
 import { partitionTables, suffixFromDay } from '../lib/partitions';
 
 const SESSION_GAP_SEC = 30 * 60;
@@ -104,10 +105,31 @@ export function parseVisitFilters(url: URL, site: Site, nowSec = Math.floor(Date
   };
 }
 
+export async function visitSpan(env: Env, site: Site, from: string, to: string, filters: Omit<VisitFilters, 'day'>) {
+  const series: Array<{ day: string; visits: number; pv: number; events: number }> = [];
+  let day = from;
+  let guard = 0;
+  while (day <= to && guard < 14) {
+    const body = await listVisits(env, site, { ...filters, day, limit: 1 });
+    series.push({ day, visits: body.total_matched, pv: body.total_pv, events: body.total_events });
+    day = shiftDate(day, 1);
+    guard += 1;
+  }
+  const detail = await listVisits(env, site, { ...filters, day: to, limit: filters.limit });
+  return { from, to, series, ...detail };
+}
+
 export async function listVisits(env: Env, site: Site, filters: VisitFilters) {
   const { ev, vis } = partitionTables(suffixFromDay(filters.day));
   if (!(await partitionExists(env, ev))) {
-    return { day: filters.day, data: [] as VisitRow[], typical_paths: [] as Array<{ path: string; visits: number }> };
+    return {
+      day: filters.day,
+      data: [] as VisitRow[],
+      typical_paths: [] as Array<{ path: string; visits: number }>,
+      total_matched: 0,
+      total_pv: 0,
+      total_events: 0,
+    };
   }
 
   const eventRows = await env.INGEST.prepare(`
@@ -150,9 +172,11 @@ export async function listVisits(env: Env, site: Site, filters: VisitFilters) {
       const start = session[0]!.ts;
       const end = session[session.length - 1]!.ts;
       const duration = Math.max(0, end - start);
-      const names = [...new Set(session.filter((r) => r.k === 1 && r.name).map((r) => r.name!))];
+      // Heat clicks and scroll marks are tracker noise; outbound, download and form events stay visible.
+      const shown = (r: { k: number; name: string | null }) => r.k === 1 || (r.k === 2 && !/^(hm|scroll)\./.test(r.name || ''));
+      const names = [...new Set(session.filter((r) => shown(r) && r.name).map((r) => r.name!))];
       const pv = session.filter((r) => r.k === 0).length;
-      const events = session.filter((r) => r.k === 1).length;
+      const events = session.filter(shown).length;
       const entry = session.find((r) => r.k === 0)?.path || session[0]!.path;
       const exit = [...session].reverse().find((r) => r.k === 0)?.path || session[session.length - 1]!.path;
 
@@ -197,7 +221,10 @@ export async function listVisits(env: Env, site: Site, filters: VisitFilters) {
     .sort((a, b) => b.visits - a.visits)
     .slice(0, 25);
 
-  return { day: filters.day, data: limited, typical_paths, total_matched: visits.length };
+  // Totals cover every matching visit; only the returned list is capped.
+  const total_pv = visits.reduce((sum, row) => sum + row.pv, 0);
+  const total_events = visits.reduce((sum, row) => sum + row.events, 0);
+  return { day: filters.day, data: limited, typical_paths, total_matched: visits.length, total_pv, total_events };
 }
 
 export async function visitTimeline(

@@ -1,0 +1,35 @@
+{
+  "git": {
+    "preset": "custom",
+    "default_branch": "main",
+    "pr_base": "main",
+    "environments": {
+      "production": "main",
+      "staging": "main"
+    },
+    "worktrees": true,
+    "custom_workflow": "Feature branches in worktrees, PR into main, the owner merges."
+  },
+  "agent": {
+    "preset": "balanced"
+  },
+  "setup": {
+    "version": 1,
+    "updated": "2026-12-13"
+  },
+  "design": {
+    "taste": "on",
+    "penpot": "auto"
+  },
+  "backlog": {
+    "provider": "local"
+  },
+  "docs": {
+    "provider": "repo",
+    "keep": [
+      "README.md",
+      ".heyeddi/product.md",
+      ".heyeddi/docs/"
+    ]
+  }
+}

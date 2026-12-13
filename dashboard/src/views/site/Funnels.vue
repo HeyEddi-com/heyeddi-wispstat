@@ -1,11 +1,23 @@
 <template>
   <div>
     <p v-if="error" class="error">{{ error }}</p>
-    <form class="card" @submit.prevent="create">
+    <div class="toolbar">
+      <button type="button" @click="adding = !adding">{{ adding ? 'Close' : 'New funnel' }}</button>
+    </div>
+    <p class="hint">A funnel counts people who hit your events in order. Steps are event names you already track. A campaign is a <code>utm_campaign</code> on a link, not a funnel.</p>
+    <p v-if="!funnels.length" class="empty">No funnels yet.</p>
+    <form v-if="adding" class="card" @submit.prevent="create">
       <h2>New funnel</h2>
+      <p v-if="!eventNames.length" class="hint">No events in this range yet. Send an event, then come back. Steps are chosen from that list.</p>
       <label>Name <input v-model="name" required /></label>
-      <label>Steps, in order <input v-model="steps" placeholder="signup, checkout, purchase" required /></label>
-      <button type="submit">Save funnel</button>
+      <label v-for="(_, index) in stepPicks" :key="index">
+        Step {{ index + 1 }}
+        <select v-model="stepPicks[index]" required>
+          <option v-for="eventName in eventNames" :key="eventName" :value="eventName">{{ eventName }}</option>
+        </select>
+      </label>
+      <button type="button" class="ghost" @click="addStep" :disabled="stepPicks.length >= 8 || !eventNames.length">Add step</button>
+      <button type="submit" :disabled="stepPicks.length < 2">Save funnel</button>
     </form>
     <article v-for="funnel in funnels" :key="funnel.funnel_id" class="card">
       <h2>{{ funnel.name }}</h2>
@@ -36,14 +48,33 @@ const route = useRoute();
 const { from, to } = useRange();
 const funnels = ref<Funnel[]>([]);
 const name = ref('');
-const steps = ref('');
+const eventNames = ref<string[]>([]);
+const stepPicks = ref<string[]>([]);
 const error = ref('');
+const adding = ref(false);
 
 async function load() {
-  const body = await api<{ data: Funnel[] }>(
-    `/api/v1/sites/${route.params.siteId}/funnels?from=${from.value}&to=${to.value}`
-  );
-  funnels.value = body.data;
+  error.value = '';
+  try {
+    const body = await api<{ data: Funnel[] }>(
+      `/api/v1/sites/${route.params.siteId}/funnels?from=${from.value}&to=${to.value}`
+    );
+    funnels.value = body.data || [];
+    const events = await api<{ data: Array<{ k: string }> }>(
+      `/api/v1/sites/${route.params.siteId}/breakdown?dim=event&from=${from.value}&to=${to.value}`
+    );
+    eventNames.value = (events.data || []).map((row) => row.k).filter(Boolean);
+    if (stepPicks.value.length < 2 && eventNames.value.length) {
+      stepPicks.value = eventNames.value.slice(0, 2);
+    }
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not load funnels';
+  }
+}
+
+function addStep() {
+  const next = eventNames.value[0];
+  if (next) stepPicks.value.push(next);
 }
 
 async function create() {
@@ -53,11 +84,10 @@ async function create() {
       method: 'POST',
       body: JSON.stringify({
         name: name.value,
-        steps: steps.value.split(',').map((step) => step.trim()).filter(Boolean),
+        steps: stepPicks.value.filter(Boolean),
       }),
     });
     name.value = '';
-    steps.value = '';
     await load();
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not save funnel';

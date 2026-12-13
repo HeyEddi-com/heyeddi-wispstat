@@ -3,6 +3,7 @@
  * Ingests pageviews and custom events
  */
 
+import { isAutoEvent, KIND_AUTO, KIND_EVENT, KIND_PAGEVIEW } from '../lib/auto-events';
 import type { Env, BeaconPayload, Site, Goal } from '../lib/types';
 import { CONSTANTS, getConfig } from '../../wispstat.config';
 import {
@@ -29,7 +30,7 @@ import { hashCid, isValidCid } from '../lib/consent';
 const siteCache = new Map<string, { site: Site; expires: number }>();
 const goalCache = new Map<number, { goals: Goal[]; expires: number }>();
 
-export async function handleCollector(request: Request, env: Env): Promise<Response> {
+export async function handleCollector(request: Request, env: Env, ctx?: Pick<ExecutionContext, 'waitUntil'>): Promise<Response> {
   const config = getConfig(env);
   
   // CORS preflight
@@ -116,7 +117,7 @@ export async function handleCollector(request: Request, env: Env): Promise<Respo
   const localDate = getLocalDate(now, site.tz);
   const partitionSuffix = getPartitionSuffix(localDate);
   
-  const salt = await getSalt(env, site.site_id, localDate);
+  const salt = await getSalt(env, site.site_id, localDate, site.tz);
   const vh = await computeVisitorHash(salt, site.site_id, ip, userAgent);
   
   const uaInfo = parseUserAgent(userAgent);
@@ -144,7 +145,7 @@ export async function handleCollector(request: Request, env: Env): Promise<Respo
   if (payload.k === 'pv') {
     const pathGoal = goals.find(g => g.kind === 'path' && g.active && matchesGoal(path, g));
     goalId = pathGoal?.goal_id || null;
-  } else if (payload.k === 'ev' && eventName) {
+  } else if (payload.k === 'ev' && eventName && !isAutoEvent(eventName)) {
     const eventGoal = goals.find(g => g.kind === 'event' && g.active && matchesGoal(eventName, g));
     goalId = eventGoal?.goal_id || null;
   }
@@ -179,7 +180,7 @@ export async function handleCollector(request: Request, env: Env): Promise<Respo
             ?, ?, 0, ?, ?, ?)
         `).bind(
           site.sid, now,
-          payload.k === 'pv' ? 0 : 1,
+          payload.k === 'pv' ? KIND_PAGEVIEW : isAutoEvent(eventName) ? KIND_AUTO : KIND_EVENT,
           eventName, path,
           site.sid,
           goalId, valueX100,
@@ -252,12 +253,9 @@ export async function handleCollector(request: Request, env: Env): Promise<Respo
     }
   })();
   
-  // @ts-expect-error - waitUntil exists in Workers context
-  if (typeof waitUntil === 'function') {
-    // @ts-expect-error waitUntil is a Workers global, not in the DOM lib
-    waitUntil(writePromise);
+  if (ctx) {
+    ctx.waitUntil(writePromise);
   } else {
-    // In tests, await it
     await writePromise;
   }
   
@@ -334,7 +332,17 @@ interface ParsedSite {
   created_at: number;
 }
 
+let allSitesCache: { sites: ParsedSite[]; expires: number } | null = null;
+
+/** Own-site detection only needs a list that is at most a minute old. */
 async function getAllSites(env: Env): Promise<ParsedSite[]> {
+  if (allSitesCache && allSitesCache.expires > Date.now()) return allSitesCache.sites;
+  const sites = await loadAllSites(env);
+  allSitesCache = { sites, expires: Date.now() + 60_000 };
+  return sites;
+}
+
+async function loadAllSites(env: Env): Promise<ParsedSite[]> {
   const results = await env.CORE.prepare('SELECT * FROM sites').all();
   
   return results.results.map((r: any) => ({

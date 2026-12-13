@@ -105,7 +105,7 @@ WISPSTAT_BASE_URL=https://YOUR_WORKER WISPSTAT_API_KEY=wsk_… npm run smoke:mcp
 
 Visitors: no cookies by default; daily hashes; domain root + subdomains.  
 You: strong owner password; keep SETUP_TOKEN private.  
-Clients: share link sees that site’s summary only.    
+Clients: a share link shows visitors, pageviews and revenue only. Links made before this release have full read access: revoke and recreate them.  
 Forms: submit events never include field values.
 
 Report product vulnerabilities privately: [security@heyeddi.com](mailto:security@heyeddi.com).

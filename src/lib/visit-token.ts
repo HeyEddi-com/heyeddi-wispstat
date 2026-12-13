@@ -65,7 +65,7 @@ export async function openVisitToken(
     const claims = JSON.parse(new TextDecoder().decode(plain)) as VisitClaims;
     if (claims.v !== 1 || !claims.sid || !claims.day || !claims.vh || !claims.exp) return null;
     if (claims.exp < nowSec) return null;
-    if (!/^[0-9a-f]{64}$/i.test(claims.vh)) return null;
+    if (!/^[0-9a-f]{32}$/i.test(claims.vh)) return null;
     return claims;
   } catch {
     return null;

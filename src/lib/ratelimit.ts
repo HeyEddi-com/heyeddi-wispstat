@@ -1,6 +1,5 @@
 /**
- * Isolate-local request damper. A Cloudflare Rate Limiting binding is per-location;
- * this Map is the stand-in until that binding is configured.
+ * Isolate-local request damper.
  */
 
 import type { Env } from './types';
@@ -31,21 +30,11 @@ export function withinLimits(siteId: string, ip: string, nowSec: number, limits:
   return siteOk && ipOk;
 }
 
-async function bump(kv: KVNamespace, key: string, limit: number, periodSec: number): Promise<boolean> {
-  const current = Number(await kv.get(key) || '0') + 1;
-  await kv.put(key, String(current), { expirationTtl: Math.max(60, periodSec) });
-  return current <= limit;
-}
-
-/** Shared counter in KV so the limit holds across isolates. Falls back to the in-memory damper. */
-export async function enforceLimits(env: Env, siteId: string, ip: string, nowSec: number, limits: LimitConfig): Promise<boolean> {
-  try {
-    const siteWindow = Math.floor(nowSec / limits.perSitePeriod);
-    const ipWindow = Math.floor(nowSec / limits.perIpPeriod);
-    const siteOk = await bump(env.SALTS, `rl:s:${siteId}:${siteWindow}`, limits.perSiteLimit, limits.perSitePeriod);
-    const ipOk = await bump(env.SALTS, `rl:i:${siteId}:${coarseIpHash(ip || '0')}:${ipWindow}`, limits.perIpLimit, limits.perIpPeriod);
-    return siteOk && ipOk;
-  } catch {
-    return withinLimits(siteId, ip, nowSec, limits);
-  }
+/**
+ * Beacon limits. Counting stays in isolate memory: a KV read and write per beacon would use
+ * the free plan's daily KV write budget in minutes. Each isolate enforces the limits for the
+ * traffic it sees, which is enough to stop one noisy client or site from filling the database.
+ */
+export async function enforceLimits(_env: Env, siteId: string, ip: string, nowSec: number, limits: LimitConfig): Promise<boolean> {
+  return withinLimits(siteId, ip, nowSec, limits);
 }

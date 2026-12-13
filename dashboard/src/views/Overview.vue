@@ -5,7 +5,10 @@
         <p class="kicker">Signal desk</p>
         <h1>Overview</h1>
       </div>
-      <router-link v-if="unauthorized" class="ghost" to="/login">Sign in</router-link>
+      <button v-if="!unauthorized" type="button" @click="adding = !adding">
+        {{ adding ? 'Close' : 'Add a site' }}
+      </button>
+      <router-link v-else class="ghost" to="/login">Sign in</router-link>
     </div>
 
     <p v-if="error" class="error">{{ error }}</p>
@@ -38,20 +41,30 @@
       <p v-if="budget.shed" class="shed">Ingest is shedding load for about a minute.</p>
     </section>
 
-    <div v-if="sites.length" class="grid">
+    <div v-if="sites.length" class="sites">
       <article v-for="site in sites" :key="site.site_id" class="card site">
-        <h2><router-link :to="`/sites/${site.site_id}`">{{ site.name }}</router-link></h2>
-        <p class="stats">
-          <span>{{ site.visitors.toLocaleString() }} visitors</span>
-          <span>{{ site.pv.toLocaleString() }} pageviews</span>
-          <span>{{ money(site.revenue, site.currency) }}</span>
-        </p>
-        <Chart :values="site.sparkline" :label="`${site.name} visitors`" />
+        <router-link class="site-link" :to="`/sites/${site.site_id}`">
+          <h2>{{ site.name }}</h2>
+          <dl class="figures">
+            <div>
+              <dt>Visitors</dt>
+              <dd>{{ site.visitors.toLocaleString() }}</dd>
+            </div>
+            <div>
+              <dt>Pageviews</dt>
+              <dd>{{ site.pv.toLocaleString() }}</dd>
+            </div>
+            <div>
+              <dt>Revenue</dt>
+              <dd>{{ money(site.revenue, site.currency) }}</dd>
+            </div>
+          </dl>
+        </router-link>
       </article>
     </div>
-    <p v-else-if="!unauthorized && !error" class="empty">No sites yet — add one below.</p>
+    <p v-else-if="!unauthorized && !error && !adding" class="empty">No sites yet.</p>
 
-    <form class="card add" @submit.prevent="addSite">
+    <form v-if="adding" class="card add" @submit.prevent="addSite">
       <h2>Add a site</h2>
       <label>Name <input v-model="name" required /></label>
       <label>
@@ -73,7 +86,6 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import Chart from '../components/Chart.vue';
 import { ApiError, api } from '../lib/api';
 import { useRange } from '../lib/range';
 import { setAuthed } from '../lib/session';
@@ -106,6 +118,7 @@ const domain = ref('');
 const tz = ref(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
 const zones = timezoneOptions(tz.value);
 const snippet = ref('');
+const adding = ref(false);
 
 function money(value: number, currency: string) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
@@ -135,6 +148,7 @@ async function load() {
 async function addSite() {
   error.value = '';
   snippet.value = '';
+  adding.value = true;
   try {
     const created = await api<{ snippet: string }>('/api/v1/sites', {
       method: 'POST',
@@ -163,6 +177,11 @@ onMounted(load);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--app-accent);
+}
+
+.hero {
+  justify-content: space-between;
+  align-items: center;
 }
 
 .hero h1 {
@@ -223,22 +242,54 @@ onMounted(load);
   color: var(--app-danger);
 }
 
-.site h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.15rem;
+.sites {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
-.site h2 a {
-  color: var(--app-text);
+.site {
+  margin: 0;
 }
 
-.stats {
+.site-link {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem 1rem;
-  margin: 0 0 0.85rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  color: inherit;
+}
+
+.site h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+  margin: 0;
+}
+
+.figures div {
+  min-width: 5.5rem;
+}
+
+.figures dt {
+  margin: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--app-text-muted);
-  font-size: 0.9rem;
+}
+
+.figures dd {
+  margin: 0.15rem 0 0;
+  font-family: var(--app-font-mono, ui-monospace, monospace);
+  font-size: 1.35rem;
+  color: var(--app-text);
 }
 
 .empty {

@@ -11,6 +11,7 @@ import {
   ensurePartition,
   listEventPartitions,
   partitionTables,
+  forgetPartition,
   suffixFromDay,
 } from '../lib/partitions';
 import { precreateSalts } from '../lib/salt';
@@ -285,7 +286,7 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
     const heatRows = await env.INGEST.prepare(`
       SELECT path, name, COUNT(*) AS clicks
       FROM ${ev}
-      WHERE sid = ? AND k = 1 AND name LIKE 'hm.%'
+      WHERE sid = ? AND k IN (1, 2) AND name LIKE 'hm.%'
       GROUP BY path, name
     `).bind(site.sid).all<{ path: string; name: string; clicks: number }>();
     for (const row of heatRows.results) {
@@ -302,7 +303,7 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
     const scrollRows = await env.INGEST.prepare(`
       SELECT path, name, COUNT(*) AS events
       FROM ${ev}
-      WHERE sid = ? AND k = 1 AND name IN ('scroll.25', 'scroll.50', 'scroll.75', 'scroll.100')
+      WHERE sid = ? AND k IN (1, 2) AND name IN ('scroll.25', 'scroll.50', 'scroll.75', 'scroll.100')
       GROUP BY path, name
     `).bind(site.sid).all<{ path: string; name: string; events: number }>();
     for (const row of scrollRows.results) {
@@ -316,7 +317,27 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
   }
 
   await runChunked(env.CORE, statements);
-  await putState(env, 'day_close', `${site.sid}:${day}`, '1');
+  await putState(env, 'day_close', `${site.sid}:${day}`, String(await partitionMaxId(env, ev)));
+}
+
+/** Highest event id in a day partition (0 when the partition is missing or empty). */
+async function partitionMaxId(env: Env, ev: string): Promise<number> {
+  try {
+    const row = await env.INGEST.prepare(`SELECT COALESCE(MAX(id), 0) AS m FROM ${ev}`).first<{ m: number }>();
+    return row?.m ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** True when the day was rolled up and its partition has not grown since. */
+async function dayIsCurrent(env: Env, sid: number, day: string): Promise<boolean> {
+  const row = await env.CORE.prepare(
+    "SELECT value FROM rollup_state WHERE job = 'day_close' AND scope = ?"
+  ).bind(`${sid}:${day}`).first<{ value: string }>();
+  if (!row) return false;
+  const { ev } = partitionTables(suffixFromDay(day));
+  return row.value === String(await partitionMaxId(env, ev));
 }
 
 export async function isDayClosed(env: Env, sid: number, day: string): Promise<boolean> {
@@ -331,7 +352,9 @@ async function dropPartition(env: Env, suffix: string): Promise<void> {
   await env.INGEST.batch([
     env.INGEST.prepare(`DROP TABLE IF EXISTS ${ev}`),
     env.INGEST.prepare(`DROP TABLE IF EXISTS ${vis}`),
+    env.INGEST.prepare(`DROP TABLE IF EXISTS idem_${suffix}`),
   ]);
+  forgetPartition(suffix);
   await env.CORE.prepare(
     "DELETE FROM rollup_state WHERE job = 'hourly' AND scope = ?"
   ).bind(`ev_${suffix}`).run();
@@ -352,10 +375,13 @@ export async function runHourly(env: Env, nowSec = Math.floor(Date.now() / 1000)
   }
 
   for (const site of sites) {
-    const cutoff = getLocalDate(nowSec - 3600, site.tz);
+    // Today is rolled up provisionally every hour so reports show it; closeDay is idempotent.
+    const today = getLocalDate(nowSec, site.tz);
     for (const suffix of suffixes) {
       const day = dayFromSuffix(suffix);
-      if (day < cutoff) await closeDay(env, site, day);
+      if (day > today) continue;
+      if (await dayIsCurrent(env, site.sid, day)) continue;
+      await closeDay(env, site, day);
     }
   }
 

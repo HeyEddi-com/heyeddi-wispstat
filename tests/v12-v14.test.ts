@@ -23,13 +23,13 @@ describe('v1.2–v1.4', () => {
     const token = await mintVisitToken(env, {
       sid,
       day: '2026-11-02',
-      vh: 'ab'.repeat(32),
+      vh: 'ab'.repeat(16),
       exp: Math.floor(Date.now() / 1000) + 3600,
     });
     expect(token).toBeTruthy();
     const claims = await openVisitToken(env, token!);
     expect(claims?.sid).toBe(sid);
-    expect(claims?.vh).toBe('ab'.repeat(32));
+    expect(claims?.vh).toBe('ab'.repeat(16));
   });
 
   it('maps capped properties', () => {

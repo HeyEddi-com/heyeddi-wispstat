@@ -24,7 +24,13 @@
           </option>
         </select>
       </label>
-      <button type="submit">Apply</button>
+      <div class="apply-field">
+        <span aria-hidden="true">Apply</span>
+        <div class="apply-row">
+          <button type="submit">Apply</button>
+          <button type="button" class="ghost" @click="refresh">Refresh page</button>
+        </div>
+      </div>
     </form>
 
     <div class="layout">
@@ -33,21 +39,24 @@
           <h2>{{ data?.path || '—' }}</h2>
           <span class="muted">{{ data?.source === 'raw' ? 'Live raw day' : 'Rolled up' }} · max {{ data?.max_clicks || 0 }}</span>
         </div>
-        <div
-          class="grid-map"
-          role="img"
-          :aria-label="`Click intensity grid for ${data?.path || 'path'}`"
-          :style="{ gridTemplateColumns: `repeat(${gridSize}, 1fr)` }"
-        >
+        <div class="stage">
+          <img v-if="shot" :src="shot" :alt="`Screenshot of ${pageUrl}`" @error="shotFailed = true" />
           <div
-            v-for="cell in matrix"
-            :key="`${cell.gx}-${cell.gy}`"
-            class="cell"
-            :title="`${cell.clicks} clicks · (${cell.gx},${cell.gy})`"
-            :style="{ opacity: cell.clicks ? 0.18 + 0.82 * (cell.clicks / (data?.max_clicks || 1)) : 0.04 }"
-          />
+            class="overlay"
+            role="img"
+            :aria-label="`Click intensity for ${data?.path || 'path'}`"
+            :style="{ gridTemplateColumns: `repeat(${gridSize}, 1fr)` }"
+          >
+            <div
+              v-for="cell in matrix"
+              :key="`${cell.gx}-${cell.gy}`"
+              class="cell"
+              :title="`${cell.clicks} clicks`"
+              :style="{ opacity: cell.clicks ? 0.15 + 0.85 * (cell.clicks / (data?.max_clicks || 1)) : 0 }"
+            />
+          </div>
         </div>
-        <p v-if="data && !data.cells.length" class="empty">No click heat for this day/path yet. Interact on the live site with the tracker installed.</p>
+        <p v-if="data && !(data.cells || []).length" class="empty">No click heat for this day and path yet.</p>
       </section>
 
       <aside class="side">
@@ -92,6 +101,7 @@ import { useRange } from '../../lib/range';
 
 interface HeatBody {
   day: string;
+  host?: string;
   path: string;
   grid_size: number;
   source: 'raw' | 'rollup';
@@ -107,8 +117,19 @@ const day = ref(to.value);
 const path = ref('');
 const data = ref<HeatBody | null>(null);
 const error = ref('');
+const shotStamp = ref(Date.now());
+const shotFailed = ref(false);
 const gridSize = computed(() => data.value?.grid_size || 12);
 const paths = computed(() => data.value?.paths || []);
+const pageUrl = computed(() => {
+  const host = data.value?.host;
+  if (!host) return '';
+  return `https://${host}${data.value?.path || '/'}`;
+});
+const shot = computed(() => {
+  if (!pageUrl.value || shotFailed.value) return '';
+  return `https://s.wordpress.com/mshots/v1/${encodeURIComponent(pageUrl.value)}?w=1000&r=${shotStamp.value}`;
+});
 
 const matrix = computed(() => {
   const size = gridSize.value;
@@ -129,6 +150,12 @@ function scrollPct(events: number) {
 
 function pickPath(next: string) {
   path.value = next;
+  reload();
+}
+
+function refresh() {
+  shotFailed.value = false;
+  shotStamp.value = Date.now();
   reload();
 }
 
@@ -184,19 +211,34 @@ onMounted(reload);
   margin-bottom: 0.85rem;
 }
 .map-head h2 { margin: 0; font-size: 1.05rem; word-break: break-all; }
-.grid-map {
-  display: grid;
-  gap: 2px;
-  aspect-ratio: 4 / 3;
-  background: color-mix(in srgb, var(--app-bg) 70%, black);
+.stage {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: #101010;
   border: 1px solid var(--app-border);
   border-radius: 12px;
-  padding: 4px;
+  overflow: hidden;
+}
+.stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 2px;
 }
 .cell {
-  border-radius: 3px;
-  background: var(--app-accent);
+  background: #c5ddd2;
   min-height: 0;
+}
+.ghost {
+  background: transparent;
+  color: var(--app-text);
+  border: 1px solid var(--app-border);
 }
 .side { display: grid; gap: 1rem; align-content: start; }
 .scrolls, .paths, .plain {

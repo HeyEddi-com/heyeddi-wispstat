@@ -33,7 +33,7 @@ const error = ref('');
 async function download() {
   error.value = '';
   const path = `/api/v1/sites/${route.params.siteId}/export?dataset=${dataset.value}&format=${format.value}&${qs.value}`;
-  const response = await fetch(path);
+  const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
   if (!response.ok) {
     error.value = 'Export failed';
     return;

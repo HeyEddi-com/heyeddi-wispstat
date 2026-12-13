@@ -29,7 +29,15 @@ export function partitionTables(suffix: string): { ev: string; vis: string } {
   return { ev: `ev_${suffix}`, vis: `vis_${suffix}` };
 }
 
+/** Partitions this isolate already created or checked. Saves several D1 calls on every beacon. */
+const ready = new Set<string>();
+
+export function forgetPartition(suffix: string): void {
+  ready.delete(suffix);
+}
+
 export async function ensurePartition(db: D1Database, suffix: string): Promise<void> {
+  if (ready.has(suffix)) return;
   const { ev, vis } = partitionTables(suffix);
   const idem = `idem_${suffix}`;
   await db.batch([
@@ -80,14 +88,13 @@ export async function ensurePartition(db: D1Database, suffix: string): Promise<v
       ) WITHOUT ROWID
     `),
   ]);
-  // Best-effort column add for partitions created before p1..p3 existed
+  // Partitions created before p1..p3 existed lack those columns; add only what is missing.
+  const have = await db.prepare(`SELECT name FROM pragma_table_info('${ev}')`).all<{ name: string }>();
+  const names = new Set(have.results.map((row) => row.name));
   for (const col of ['p1', 'p2', 'p3']) {
-    try {
-      await db.prepare(`ALTER TABLE ${ev} ADD COLUMN ${col} TEXT`).run();
-    } catch {
-      /* already present */
-    }
+    if (!names.has(col)) await db.prepare(`ALTER TABLE ${ev} ADD COLUMN ${col} TEXT`).run();
   }
+  ready.add(suffix);
 }
 
 export async function listEventPartitions(db: D1Database): Promise<string[]> {
