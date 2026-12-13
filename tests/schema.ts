@@ -5,6 +5,7 @@ import propsConsentSql from '../migrations/core/0003_props_consent.sql?raw';
 import heatmapSql from '../migrations/core/0004_heatmap.sql?raw';
 import productSql from '../migrations/core/0005_product_complete.sql?raw';
 import shareTokenSql from '../migrations/core/0006_share_token.sql?raw';
+import utmArgsSql from '../migrations/core/0007_utm_args.sql?raw';
 import ingestSql from '../migrations/ingest/0001_initial_schema.sql?raw';
 
 let ready = false;
@@ -36,6 +37,7 @@ export async function applySchema(): Promise<void> {
   await runSql(env.CORE, heatmapSql);
   await runSql(env.CORE, productSql);
   await runSql(env.CORE, shareTokenSql);
+  await runSql(env.CORE, utmArgsSql);
   await runSql(env.INGEST, ingestSql);
   ready = true;
 }
