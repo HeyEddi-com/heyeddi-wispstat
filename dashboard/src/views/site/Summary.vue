@@ -9,9 +9,9 @@
         <p class="lede">Range totals, journeys, and attention — jump into detail when something looks off.</p>
       </div>
       <div class="actions">
-        <router-link class="ghost" :to="`/sites/${siteId}/visits`">Visits</router-link>
-        <router-link class="ghost" :to="`/sites/${siteId}/heatmaps`">Heatmaps</router-link>
-        <router-link class="ghost" :to="`/sites/${siteId}/live`">Live</router-link>
+        <router-link class="ghost" :to="linkTo(`/sites/${siteId}/visits`)">Visits</router-link>
+        <router-link class="ghost" :to="linkTo(`/sites/${siteId}/heatmaps`)">Heatmaps</router-link>
+        <router-link class="ghost" :to="linkTo(`/sites/${siteId}/live`)">Live</router-link>
       </div>
     </div>
 
@@ -33,14 +33,23 @@
       <article class="card metric">
         <p class="label">Events</p>
         <p class="value">{{ summary.events.toLocaleString() }}</p>
+        <p v-if="summary.delta?.events != null" class="delta" :data-sign="sign(summary.delta.events)">
+          {{ fmtDelta(summary.delta.events) }} vs prior
+        </p>
       </article>
       <article class="card metric">
         <p class="label">Conversions</p>
         <p class="value">{{ (summary.conversions ?? 0).toLocaleString() }}</p>
+        <p v-if="summary.delta?.conversions != null" class="delta" :data-sign="sign(summary.delta.conversions)">
+          {{ fmtDelta(summary.delta.conversions) }} vs prior
+        </p>
       </article>
       <article class="card metric">
         <p class="label">Revenue</p>
-        <p class="value">{{ money(summary.revenue) }}</p>
+        <p class="value">{{ money(summary.reporting_revenue ?? summary.revenue, summary.reporting_currency) }}</p>
+        <p v-if="summary.delta?.revenue != null" class="delta" :data-sign="sign(summary.delta.revenue)">
+          {{ fmtDelta(summary.delta.revenue) }} vs prior
+        </p>
       </article>
       <article
         v-if="summary.sessions"
@@ -83,9 +92,74 @@
           </li>
         </ul>
         <p v-if="!sourceRows.length" class="empty">No sources in this range.</p>
-        <router-link class="text-link" :to="`/sites/${siteId}/sources`">Full sources →</router-link>
+        <router-link class="text-link" :to="linkTo(`/sites/${siteId}/sources`)">Full sources →</router-link>
       </section>
     </div>
+
+    <section class="card movers">
+      <h2>Top movers</h2>
+      <p class="hint">Biggest changes against the previous period of the same length.</p>
+      <div class="mover-grid">
+        <div v-for="group in movers" :key="group.dim">
+          <h3>{{ moverTitle(group.dim) }}</h3>
+          <ul v-if="group.gains.length || group.losses.length" class="mover-list">
+            <li v-for="row in group.gains" :key="`up-${row.k}`" data-sign="up">
+              <span class="name">{{ row.k }}</span>
+              <span class="change">+{{ row.change.toLocaleString() }} <small>{{ movePct(row.pct) }}</small></span>
+            </li>
+            <li v-for="row in group.losses" :key="`down-${row.k}`" data-sign="down">
+              <span class="name">{{ row.k }}</span>
+              <span class="change">{{ row.change.toLocaleString() }} <small>{{ movePct(row.pct) }}</small></span>
+            </li>
+          </ul>
+          <p v-else class="empty">No change.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card landing">
+      <h2>Landing pages</h2>
+      <p v-if="landing && !landing.enabled" class="empty">
+        Sessions are off for this site. Turn them on in <router-link :to="linkTo(`/sites/${siteId}/settings`)">Settings</router-link> to see entry pages.
+      </p>
+      <template v-else-if="landing">
+        <p class="hint">Where visits start. Flagged pages are busy and most visitors leave after one page.</p>
+        <div class="table-wrap">
+          <table v-if="landing.pages.length">
+            <thead>
+              <tr><th>Entry page</th><th>Sessions</th><th>Bounce</th><th>Avg time</th><th>Pages</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="page in landing.pages" :key="page.path" :class="{ flagged: page.attention }">
+                <td>{{ page.path }} <strong v-if="page.attention" class="flag">Check this page</strong></td>
+                <td>{{ page.sessions.toLocaleString() }}</td>
+                <td>{{ Math.round(page.bounce_rate * 100) }}%</td>
+                <td>{{ page.avg_duration_s == null ? '—' : `${page.avg_duration_s}s` }}</td>
+                <td>{{ page.pages_per_session }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="empty">No sessions in this range.</p>
+        </div>
+        <h3>Goal conversion by channel</h3>
+        <div class="table-wrap">
+          <table v-if="landing.channels.length">
+            <thead>
+              <tr><th>Channel</th><th>Visitors</th><th>Converted</th><th>Rate</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in landing.channels" :key="row.channel">
+                <td>{{ row.channel }}</td>
+                <td>{{ row.visitors.toLocaleString() }}</td>
+                <td>{{ row.converters.toLocaleString() }}</td>
+                <td>{{ Math.round(row.conversion_rate * 1000) / 10 }}%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="empty">No channels in this range.</p>
+        </div>
+      </template>
+    </section>
   </div>
 </template>
 
@@ -99,14 +173,16 @@ import Breakdown from './BreakdownList.vue';
 
 const route = useRoute();
 const siteId = computed(() => String(route.params.siteId));
-const { qs } = useRange();
+const { qs, linkTo } = useRange();
 const summary = ref<{
   visitors: number;
   pv: number;
   events: number;
   conversions?: number;
   revenue: number;
-  delta?: { visitors: number | null; pv: number | null };
+  reporting_revenue?: number;
+  reporting_currency?: string;
+  delta?: Record<'visitors' | 'pv' | 'events' | 'conversions' | 'revenue', number | null>;
   sessions: { sessions: number; pages_per_visit?: number; bounce_rate?: number } | null;
 } | null>(null);
 const series = ref<Array<{ label: string; value: number }>>([]);
@@ -114,6 +190,13 @@ const metric = ref<'pv' | 'visitors' | 'events' | 'revenue'>('pv');
 const metricLabel = computed(() => ({ pv: 'Pageviews', visitors: 'Visitors', events: 'Events', revenue: 'Revenue' }[metric.value]));
 const sourceRows = ref<Array<{ channel: string; visitors: number }>>([]);
 const error = ref('');
+interface MoverRow { k: string; change: number; pct: number | null }
+const movers = ref<Array<{ dim: string; gains: MoverRow[]; losses: MoverRow[] }>>([]);
+const landing = ref<{
+  enabled: boolean;
+  pages: Array<{ path: string; sessions: number; bounce_rate: number; avg_duration_s: number | null; pages_per_session: number; attention: boolean }>;
+  channels: Array<{ channel: string; visitors: number; converters: number; conversion_rate: number }>;
+} | null>(null);
 
 const bounce = computed(() => {
   const rate = summary.value?.sessions?.bounce_rate;
@@ -128,8 +211,17 @@ function dayLabel(day: string) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(value || 0);
+function money(value: number, currency?: string | null) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD' }).format(value || 0);
+}
+
+function moverTitle(dim: string) {
+  return { path: 'Pages (views)', ref_host: 'Referrers (visitors)', country: 'Countries (visitors)', channel: 'Channels (visitors)' }[dim] || dim;
+}
+
+function movePct(pct: number | null) {
+  if (pct == null) return 'new';
+  return `${pct > 0 ? '+' : ''}${Math.round(pct * 1000) / 10}%`;
 }
 
 function sign(n: number | null) {
@@ -148,11 +240,15 @@ function fmtDelta(n: number | null) {
 async function load() {
   const id = route.params.siteId;
   try {
-    const [sum, times, sources] = await Promise.all([
+    const [sum, times, sources, moved, land] = await Promise.all([
       api<{ data: typeof summary.value }>(`/api/v1/sites/${id}/summary?${qs.value}`),
       api<{ data: Array<{ t: string; value: number }> }>(`/api/v1/sites/${id}/timeseries?metric=${metric.value}&grain=day&${qs.value}`),
       api<{ data: Array<{ channel: string; visitors: number }> }>(`/api/v1/sites/${id}/sources?level=channel&${qs.value}`),
+      api<{ data: typeof movers.value }>(`/api/v1/sites/${id}/movers?${qs.value}`),
+      api<{ data: NonNullable<typeof landing.value> }>(`/api/v1/sites/${id}/landing?${qs.value}`),
     ]);
+    movers.value = moved.data;
+    landing.value = land.data;
     summary.value = sum.data;
     series.value = times.data.map((point) => ({
       label: dayLabel(String(point.t)),
@@ -230,4 +326,35 @@ watch([qs, metric], load);
 .chart-head select { max-width: 12rem; }
 .hint { color: var(--app-text-muted); font-size: 0.9rem; }
 .empty { color: var(--app-text-muted); }
+
+.table-wrap { overflow-x: auto; }
+.movers h2, .landing h2 { margin-top: 0; }
+.movers h3, .landing h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+}
+.mover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem 1.5rem;
+}
+.mover-list { list-style: none; margin: 0; padding: 0; }
+.mover-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--app-border);
+}
+.mover-list .name { overflow-wrap: anywhere; }
+.mover-list .change { white-space: nowrap; font-family: var(--app-font-mono); }
+.mover-list [data-sign='up'] .change { color: var(--app-ok); }
+.mover-list [data-sign='down'] .change { color: var(--app-danger); }
+.flagged td { background: var(--app-accent-soft); }
+.flag {
+  margin-left: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--app-accent-ink);
+}
 </style>

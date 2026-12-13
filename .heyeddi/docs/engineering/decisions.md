@@ -80,6 +80,26 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** One account can be locked for a minute by 5 bad tries. An instance-wide lockout would let anyone lock the owner out.
 
+### 2026-12-13: Movers and landing pages get their own endpoints
+
+**Type:** decision
+
+**Context:** WS-16 asked for compare=1 on breakdown and sources. Movers need rows that exist in only one period, which a LIMIT-ed breakdown drops (WS-16, WS-17).
+
+**Decision:** GET /movers ranks changes per dimension (pages by views, referrers, countries and channels by visitors) with 3 gains and 3 losses each. GET /landing reads sessions_daily path-entry and flags pages with at least 20 sessions, in the top half by sessions, and a bounce rate of 70% or more.
+
+**Consequences:** breakdown and sources keep their current shape. Both endpoints read rollups only, so they cost no extra writes. Landing pages need sessions turned on for the site.
+
+### 2026-12-13: Share links keep their token
+
+**Type:** decision
+
+**Context:** Share links were shown once because only a hash was stored. Owners wanted them visible in Settings.
+
+**Decision:** api_keys.share_token stores the full token for share keys only (migration 0006_share_token). The owner-only key list returns it as share_key. Read and server keys still show no secret.
+
+**Consequences:** A database leak exposes share links, which read visitors, pageviews and revenue only. Revoke a link to cut access. Links made before this change have no stored token and cannot be shown again.
+
 ### 2026-12-13: UTM arguments and event properties are rolled up at day close
 
 **Type:** decision

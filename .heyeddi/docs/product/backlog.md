@@ -21,6 +21,7 @@ Order is by user pain first, then cost. Each item names what "done" means and th
 - WS-01, 02, 03, 05, 06, 07, 08, 09, 10: [PR #5](https://github.com/HeyEddi-com/heyeddi-wispstat/pull/5), branch `fix/p0-trust-numbers`. WS-07 leaves heatmap sampling out.
 - WS-04: fixed on branch `feat/dashboard-gaps-beacon`, with the dashboard restyle and the visit span it depends on.
 - WS-22: only the start exists, on branch `wip/ws-22-utm-args` (migration and merge helper). The rollup, API and dashboard are not built.
+- WS-15, 16, 17, 26: branch `feat/actionable-data` (deltas on every KPI, site currency, Overview sparklines, top movers, landing pages, range kept across tabs).
 - WS-22: branch `feat/utm-args` (UTM rollup with content and term, link traffic by every UTM value, event properties report).
 - The marketing site moved to its own repo, `wispstat-marketing`: branch `chore/marketing-split-docs`.
 
