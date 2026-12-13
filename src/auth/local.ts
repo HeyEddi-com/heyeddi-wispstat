@@ -24,6 +24,16 @@ async function readBody<T>(request: Request): Promise<T | null> {
   }
 }
 
+let decoy: string | null = null;
+
+async function decoyHash(iterations: number): Promise<string> {
+  if (!decoy) {
+    const { hash, salt } = await hashPassword(generateToken(16), iterations);
+    decoy = `pbkdf2:${iterations}:${salt}:${hash}`;
+  }
+  return decoy;
+}
+
 function tooMany(): Response {
   return errorResponse('too_many_attempts', 'Too many failed attempts. Try again in a minute.', 429);
 }
@@ -126,7 +136,9 @@ export async function handleLogin(request: Request, env: Env): Promise<Response>
     "SELECT user_id, pw_hash FROM users WHERE provider = 'local' AND email = ?"
   ).bind(body.email).first<{ user_id: string; pw_hash: string }>();
 
-  const valid = !!user?.pw_hash && (await verifyPassword(body.password, user.pw_hash));
+  // Always run the PBKDF2 step so an unknown email takes as long as a wrong password.
+  const stored = user?.pw_hash || (await decoyHash(getConfig(env).pbkdf2Iterations));
+  const valid = (await verifyPassword(body.password, stored)) && !!user?.pw_hash;
   if (!user || !valid) {
     await authFailed(env, ip, body.email, nowSec);
     return errorResponse('invalid_credentials', 'Invalid email or password', 401);
