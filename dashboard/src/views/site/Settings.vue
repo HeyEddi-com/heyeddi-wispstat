@@ -39,18 +39,22 @@
     </form>
     <section class="card share">
       <h2>Share with a client</h2>
-      <p class="hint">Creates a link they can open or iframe. It shows visitors, pageviews and revenue only. Shown once. Copy it now.</p>
+      <p class="hint">Creates a link they can open or iframe. It shows visitors, pageviews and revenue only. Links stay listed here until you revoke them.</p>
       <label>Label <input v-model="shareLabel" placeholder="Acme client" /></label>
       <button type="button" @click="createShareLink" :disabled="sharing">
         {{ sharing ? 'Creating…' : 'Create share link' }}
       </button>
-      <div v-if="shareOpenUrl" class="share-out">
-        <p><strong>Open in browser</strong></p>
-        <p class="ok">{{ shareOpenUrl }}</p>
-        <p><strong>Embed iframe</strong></p>
-        <pre class="ok">{{ shareIframe }}</pre>
-        <button type="button" class="secondary" @click="copyShare">Copy open link</button>
-      </div>
+      <ul v-if="shareLinks.length" class="share-list">
+        <li v-for="link in shareLinks" :key="link.key_id">
+          <p><strong>{{ link.label || link.key_id }}</strong></p>
+          <p class="ok">{{ shareUrl(link) }}</p>
+          <pre class="ok">{{ shareIframe(link) }}</pre>
+          <button type="button" class="secondary" @click="copy(shareUrl(link))">Copy link</button>
+          <button type="button" class="secondary" @click="copy(shareIframe(link))">Copy iframe</button>
+          <button type="button" @click="revoke(link.key_id)">Revoke</button>
+        </li>
+      </ul>
+      <p v-else class="muted">No share links yet.</p>
     </section>
 
     <form class="card" @submit.prevent="createKey">
@@ -62,7 +66,7 @@
       <label>Origins (optional; empty = any) <input v-model="keyOrigins" placeholder="https://client.com" /></label>
       <button type="submit">Create key</button>
       <ul>
-        <li v-for="key in keys" :key="key.key_id">
+        <li v-for="key in otherKeys" :key="key.key_id">
           {{ key.label || key.key_id }} ({{ key.kind }})
           <button type="button" @click="revoke(key.key_id)" :disabled="!!key.revoked_at">Revoke</button>
         </li>
@@ -106,15 +110,23 @@ const site = ref<SiteRow | null>(null);
 const domainText = ref('');
 const zones = ref(timezoneOptions());
 const error = ref('');
-const keys = ref<Array<{ key_id: string; kind: string; label: string | null; revoked_at: number | null }>>([]);
+interface KeyRow {
+  key_id: string;
+  kind: string;
+  label: string | null;
+  scopes: string[];
+  share_key: string | null;
+  revoked_at: number | null;
+}
+const keys = ref<KeyRow[]>([]);
+const shareLinks = computed(() => keys.value.filter((key) => key.share_key && !key.revoked_at));
+const otherKeys = computed(() => keys.value.filter((key) => !key.share_key));
 const keyLabel = ref('');
 const keyKind = ref<'read' | 'server'>('read');
 const keyOrigins = ref('');
 const revealed = ref('');
 const shareLabel = ref('Client share');
 const sharing = ref(false);
-const shareOpenUrl = ref('');
-const shareIframe = ref('');
 const memberEmail = ref('');
 const memberRole = ref('viewer');
 const propsJson = ref('[]');
@@ -179,8 +191,6 @@ async function saveProps() {
 
 async function createKey() {
   revealed.value = '';
-  shareOpenUrl.value = '';
-  shareIframe.value = '';
   const created = await api<{ key: string }>(`/api/v1/sites/${route.params.siteId}/api-keys`, {
     method: 'POST',
     body: JSON.stringify({
@@ -196,11 +206,9 @@ async function createKey() {
 async function createShareLink() {
   error.value = '';
   sharing.value = true;
-  shareOpenUrl.value = '';
-  shareIframe.value = '';
   revealed.value = '';
   try {
-    const created = await api<{ key: string }>(`/api/v1/sites/${route.params.siteId}/api-keys`, {
+    await api(`/api/v1/sites/${route.params.siteId}/api-keys`, {
       method: 'POST',
       body: JSON.stringify({
         label: shareLabel.value || 'Client share',
@@ -208,9 +216,6 @@ async function createShareLink() {
         allowed_origins: [],
       }),
     });
-    const siteId = String(route.params.siteId);
-    shareOpenUrl.value = `${location.origin}/embed/${siteId}?key=${encodeURIComponent(created.key)}`;
-    shareIframe.value = `<iframe src="${shareOpenUrl.value}" title="Wispstat" width="100%" height="220" style="border:0;border-radius:12px;overflow:hidden" loading="lazy"></iframe>`;
     await load();
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not create share link';
@@ -219,9 +224,16 @@ async function createShareLink() {
   }
 }
 
-async function copyShare() {
-  if (!shareOpenUrl.value) return;
-  await navigator.clipboard.writeText(shareOpenUrl.value);
+function shareUrl(link: KeyRow): string {
+  return `${location.origin}/embed/${String(route.params.siteId)}?key=${encodeURIComponent(link.share_key || '')}`;
+}
+
+function shareIframe(link: KeyRow): string {
+  return `<iframe src="${shareUrl(link)}" title="Wispstat" width="100%" height="220" style="border:0;border-radius:12px;overflow:hidden" loading="lazy"></iframe>`;
+}
+
+async function copy(text: string) {
+  await navigator.clipboard.writeText(text);
 }
 
 async function revoke(id: string) {

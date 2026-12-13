@@ -73,7 +73,7 @@ No session replay.
 
 ## Share with a client
 
-Site → Settings → **Share with a client** → Create share link (shown once).
+Site → Settings → **Share with a client** → Create share link. Links stay listed there with copy buttons until you revoke them.
 
 - Open URL, or
 - iframe embed
