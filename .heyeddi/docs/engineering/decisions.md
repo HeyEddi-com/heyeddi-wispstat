@@ -70,3 +70,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Old day_close values of 1 cause one extra rebuild per day after deploy.
 
+### 2026-12-13: No global login lockout
+
+**Type:** decision
+
+**Context:** The PR reviewer asked for protection against distributed brute force on login and claim (PR 5).
+
+**Decision:** Keep two counters per failure: one per address, one per account (the claim form uses the account key 'claim'). No instance-wide lockout.
+
+**Consequences:** One account can be locked for a minute by 5 bad tries. An instance-wide lockout would let anyone lock the owner out.
+
