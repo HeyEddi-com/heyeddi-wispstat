@@ -7,6 +7,8 @@ import { previousRange } from '../lib/dates';
 import type { Range } from './queries';
 
 const MOVERS_PER_SIDE = 3;
+/** Rows read per period and dimension. Keeps memory bounded on high-cardinality sites. */
+const MAX_ROWS_PER_PERIOD = 2000;
 const MIN_SESSIONS_TO_FLAG = 20;
 const FLAG_BOUNCE_RATE = 0.7;
 
@@ -31,6 +33,8 @@ async function statsByKey(env: Env, sid: number, dim: string, column: 'pv' | 'vi
     SELECT k, SUM(${column}) AS v FROM stats_daily
     WHERE sid = ? AND dim = ? AND day >= ? AND day <= ? AND k != ''
     GROUP BY k
+    ORDER BY v DESC
+    LIMIT ${MAX_ROWS_PER_PERIOD}
   `).bind(sid, dim, range.from, range.to).all<{ k: string; v: number }>();
   return new Map(rows.results.map((row) => [row.k, Number(row.v) || 0]));
 }
@@ -39,6 +43,8 @@ async function channelVisitors(env: Env, sid: number, range: Range): Promise<Map
   const rows = await env.CORE.prepare(`
     SELECT channel AS k, SUM(visitors) AS v FROM sources_daily
     WHERE sid = ? AND day >= ? AND day <= ? GROUP BY channel
+    ORDER BY v DESC
+    LIMIT ${MAX_ROWS_PER_PERIOD}
   `).bind(sid, range.from, range.to).all<{ k: string; v: number }>();
   return new Map(rows.results.map((row) => [row.k, Number(row.v) || 0]));
 }

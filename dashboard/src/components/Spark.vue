@@ -11,7 +11,7 @@ const props = defineProps<{ values: number[]; label: string }>();
 
 const path = computed(() => {
   const values = props.values;
-  if (values.length < 2) return '';
+  if (!values || values.length < 2) return '';
   const max = Math.max(...values);
   const min = Math.min(...values);
   const span = max - min || 1;

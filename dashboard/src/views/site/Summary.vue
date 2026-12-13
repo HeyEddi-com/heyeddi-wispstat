@@ -211,8 +211,8 @@ function dayLabel(day: string) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
-function money(value: number, currency = 'USD') {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value || 0);
+function money(value: number, currency?: string | null) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD' }).format(value || 0);
 }
 
 function moverTitle(dim: string) {
