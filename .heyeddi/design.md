@@ -43,3 +43,4 @@ Full-bleed dark canvas; a single vertical dark-green beacon strip as the dominan
 - 2026-11-03: User chose C Beacon strip; redesign marketing + add public docs; keep install + OSS explicit.
 - 2026-11-04: Standardize `/docs` to same Beacon shell (surface panel, ul TOC, cache-bust CSS). Hard reject browser link purple + mint leftovers.
 - 2026-11-04: Accent refined — amber/gold → dark green `#2f6b4f` (not mint Signal mist).
+- 2026-11-06: App shell uses the same Beacon tokens. Site tabs highlight only the exact route. Pages, Events, and Languages reload when the breakdown changes. Create forms on Goals, Funnels, and UTM open from a button.

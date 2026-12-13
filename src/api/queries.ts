@@ -194,12 +194,27 @@ export async function timeseries(env: Env, site: Site, range: Range, metric: str
   }
 
   const rows = await env.CORE.prepare(`
-    SELECT day, ${column} AS value
+    SELECT day, SUM(${column}) AS value
     FROM stats_daily
     WHERE sid = ? AND dim = 'total' AND day >= ? AND day <= ?
+    GROUP BY day
     ORDER BY day
   `).bind(site.sid, range.from, range.to).all<{ day: string; value: number }>();
-  return bucket(rows.results, grain);
+  const filled = fillDays(range.from, range.to, rows.results);
+  return bucket(filled, grain);
+}
+
+function fillDays(from: string, to: string, rows: Array<{ day: string; value: number }>) {
+  const values = new Map(rows.map((row) => [row.day, Number(row.value) || 0]));
+  const filled: Array<{ day: string; value: number }> = [];
+  let day = from;
+  let guard = 0;
+  while (day <= to && guard < 400) {
+    filled.push({ day, value: values.get(day) || 0 });
+    day = shiftDate(day, 1);
+    guard += 1;
+  }
+  return filled;
 }
 
 function bucket(rows: Array<{ day: string; value: number }>, grain: string) {
@@ -321,13 +336,27 @@ export async function live(env: Env, site: Site, nowSec = Math.floor(Date.now() 
   const table = await env.INGEST.prepare(
     "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?"
   ).bind(ev).first();
-  if (!table) return { pageviews: 0, events: 0, paths: [] as Array<{ path: string; pv: number }> };
-  const since = nowSec - 1800;
+  if (!table) return { pageviews: 0, events: 0, paths: [] as Array<{ path: string; pv: number }>, series: [] as Array<{ t: number; value: number }> };
+  const since = nowSec - 3600;
   const counts = await env.INGEST.prepare(`
     SELECT SUM(CASE WHEN k = 0 THEN 1 ELSE 0 END) AS pageviews,
            SUM(CASE WHEN k = 1 THEN 1 ELSE 0 END) AS events
     FROM ${ev} WHERE sid = ? AND ts >= ?
   `).bind(site.sid, since).first<{ pageviews: number; events: number }>();
+  const buckets = await env.INGEST.prepare(`
+    SELECT (ts / 300) * 300 AS t,
+           SUM(CASE WHEN k = 0 THEN 1 ELSE 0 END) AS pv
+    FROM ${ev}
+    WHERE sid = ? AND ts >= ?
+    GROUP BY t
+    ORDER BY t
+  `).bind(site.sid, since).all<{ t: number; pv: number }>();
+  const byBucket = new Map(buckets.results.map((row) => [Number(row.t), Number(row.pv) || 0]));
+  const series: Array<{ t: number; value: number }> = [];
+  const first = Math.floor(since / 300) * 300;
+  for (let t = first; t <= nowSec; t += 300) {
+    series.push({ t, value: byBucket.get(t) || 0 });
+  }
   const paths = await env.INGEST.prepare(`
     SELECT path, COUNT(*) AS pv FROM ${ev}
     WHERE sid = ? AND ts >= ? AND k = 0
@@ -337,6 +366,7 @@ export async function live(env: Env, site: Site, nowSec = Math.floor(Date.now() 
     pageviews: counts?.pageviews || 0,
     events: counts?.events || 0,
     paths: paths.results,
+    series,
   };
 }
 

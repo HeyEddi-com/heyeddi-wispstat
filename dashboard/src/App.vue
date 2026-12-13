@@ -1,6 +1,5 @@
 <template>
   <div class="app">
-    <div class="scanline" aria-hidden="true" />
     <header v-if="claimed && !isEmbed" class="shell-header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true" />
@@ -57,27 +56,6 @@ async function logout() {
   position: relative;
 }
 
-.scanline {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 3px,
-    rgba(255, 255, 255, 0.015) 3px,
-    rgba(255, 255, 255, 0.015) 4px
-  );
-  opacity: 0.45;
-  z-index: 0;
-}
-
-.shell-header,
-main {
-  position: relative;
-  z-index: 1;
-}
-
 .shell-header {
   display: flex;
   justify-content: space-between;
@@ -96,12 +74,9 @@ main {
 }
 
 .brand-mark {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
+  width: 4px;
+  height: 2.2rem;
   background: var(--app-accent);
-  box-shadow: 0 0 0 4px var(--app-accent-soft), 0 0 18px var(--app-accent);
-  animation: pulse 2.8s var(--app-ease) infinite;
 }
 
 .brand-kicker {
@@ -129,24 +104,14 @@ nav a {
   font-size: 0.95rem;
 }
 
-nav a.router-link-active {
-  color: var(--app-accent);
+nav a.router-link-exact-active {
+  color: var(--app-accent-ink);
 }
 
 main {
   max-width: 1120px;
   margin: 0 auto;
   padding: 1.75rem 1.5rem 3rem;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
-  }
 }
 
 @media (max-width: 640px) {

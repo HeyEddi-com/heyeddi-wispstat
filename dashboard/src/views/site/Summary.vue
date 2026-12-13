@@ -54,8 +54,22 @@
     </div>
 
     <div class="card">
-      <h2>Pageviews over range</h2>
-      <Chart :values="series" label="Pageviews" />
+      <div class="chart-head">
+        <h2>{{ metricLabel }} over range</h2>
+        <label>Show
+          <select v-model="metric">
+            <option value="pv">Pageviews</option>
+            <option value="visitors">Visitors</option>
+            <option value="events">Events</option>
+            <option value="revenue">Revenue</option>
+          </select>
+        </label>
+      </div>
+      <Chart :points="series" :label="metricLabel" />
+      <p v-if="metric === 'revenue'" class="hint">
+        Revenue is the sum of goal values. Send <code>wispstat('event', 'purchase', { value: 49 })</code>
+        and add a goal whose pattern is that event name. See <router-link to="/docs#events">Docs</router-link>.
+      </p>
     </div>
 
     <div class="grid two">
@@ -95,7 +109,9 @@ const summary = ref<{
   delta?: { visitors: number | null; pv: number | null };
   sessions: { sessions: number; pages_per_visit?: number; bounce_rate?: number } | null;
 } | null>(null);
-const series = ref<number[]>([]);
+const series = ref<Array<{ label: string; value: number }>>([]);
+const metric = ref<'pv' | 'visitors' | 'events' | 'revenue'>('pv');
+const metricLabel = computed(() => ({ pv: 'Pageviews', visitors: 'Visitors', events: 'Events', revenue: 'Revenue' }[metric.value]));
 const sourceRows = ref<Array<{ channel: string; visitors: number }>>([]);
 const error = ref('');
 
@@ -104,6 +120,13 @@ const bounce = computed(() => {
   if (rate == null) return '—';
   return `${Math.round(rate * 100)}%`;
 });
+
+function dayLabel(day: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return day;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
 
 function money(value: number) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(value || 0);
@@ -127,11 +150,14 @@ async function load() {
   try {
     const [sum, times, sources] = await Promise.all([
       api<{ data: typeof summary.value }>(`/api/v1/sites/${id}/summary?${qs.value}`),
-      api<{ data: Array<{ value: number }> }>(`/api/v1/sites/${id}/timeseries?metric=pv&grain=day&${qs.value}`),
+      api<{ data: Array<{ t: string; value: number }> }>(`/api/v1/sites/${id}/timeseries?metric=${metric.value}&grain=day&${qs.value}`),
       api<{ data: Array<{ channel: string; visitors: number }> }>(`/api/v1/sites/${id}/sources?level=channel&${qs.value}`),
     ]);
     summary.value = sum.data;
-    series.value = times.data.map((point) => point.value);
+    series.value = times.data.map((point) => ({
+      label: dayLabel(String(point.t)),
+      value: Number(point.value) || 0,
+    }));
     sourceRows.value = sources.data.slice(0, 8);
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load this site';
@@ -139,7 +165,7 @@ async function load() {
 }
 
 onMounted(load);
-watch(qs, load);
+watch([qs, metric], load);
 </script>
 
 <style scoped>
@@ -198,6 +224,10 @@ watch(qs, load);
 }
 .sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 .sources li { display: flex; justify-content: space-between; gap: 1rem; }
-.text-link { display: inline-block; margin-top: 0.75rem; color: var(--app-accent); }
+.text-link { display: inline-block; margin-top: 0.75rem; color: var(--app-accent-ink); }
+.chart-head { display: flex; justify-content: space-between; gap: 1rem; align-items: end; flex-wrap: wrap; }
+.chart-head h2 { margin: 0; }
+.chart-head select { max-width: 12rem; }
+.hint { color: var(--app-text-muted); font-size: 0.9rem; }
 .empty { color: var(--app-text-muted); }
 </style>
