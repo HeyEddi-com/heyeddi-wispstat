@@ -22,7 +22,7 @@
 **Context:** Keep apex DNS on GCP; avoid CF Free subdomain-zone limits.
 
 **Process:**
-1. Marketing: Firebase Hosting site `wispstat` → `wispstat.heyeddi.com` (`heyeddi-cli-infra/firebase-wispstat.tf` + `marketing/` deploy).
+1. Marketing: Firebase Hosting site `wispstat` → `wispstat.heyeddi.com` (`heyeddi-infra/firebase-wispstat.tf` + `marketing/` deploy).
 2. App / API / `ws.js`: Cloudflare Worker `https://heyeddi-wispstat.heyeddi.workers.dev`.
 3. Set `enable_wispstat_cloudflare = false` (no Pages / CF zone).
 
@@ -42,7 +42,7 @@
 
 **Context:** `google_firebase_hosting_site` failed with 403: user ADC has no quota project → consumer `projects/32555940559` → `SERVICE_DISABLED`.
 
-**Process (in `heyeddi-cli-infra`):** Do **not** require operators to run `gcloud auth application-default set-quota-project`.
+**Process (in `heyeddi-infra`):** Do **not** require operators to run `gcloud auth application-default set-quota-project`.
 
 1. `provider "google-beta" { alias = "firebase"; user_project_override = true; billing_project = "heyeddi-b7e3c" }`
 2. Hosting resources use `provider = google-beta.firebase`

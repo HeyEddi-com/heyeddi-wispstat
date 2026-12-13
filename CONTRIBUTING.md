@@ -29,4 +29,4 @@ Never commit `.dev.vars`, API keys, or live `SETUP_TOKEN` values.
 ## Scope tips
 
 - Tracker size and Free-tier cost matter — avoid heavy deps in `tracker/` and the Worker.
-- Dashboard is Vue 3 static assets of the Worker; marketing is the separate Firebase site under `marketing/`.
+- Dashboard is Vue 3 static assets of the Worker; marketing is a separate Firebase site in its own repo, `wispstat-marketing`.

@@ -24,7 +24,7 @@ Cookie-free analytics on your Cloudflare Worker. Pageviews and light auto-events
 - **SPA navigations** when `data-spa="auto"` (default).
 - **Outbound link clicks** → `outbound:<host>` (disable with `data-auto-events="false"`).
 - **File downloads** (pdf, zip, office, …) → `file_download:<name>` (`data-file-types` to customize).
-- **Form submits** → `form_submit` (path only — **never** field values).
+- **Form submits** → `form_submit` (path only, **never** field values).
 - **Click heat** → `hm.<x>.<y>` on a 12×12 viewport grid (throttled; no raw coordinates). Disable with `data-heatmap="false"`.
 - **Scroll depth** → `scroll.25` / `50` / `75` / `100`.
 
@@ -76,16 +76,22 @@ No session replay.
 Site → Settings → **Share with a client** → Create share link (shown once).
 
 - Open URL, or
-- iframe embed
+- iframe embed. **Does not load yet:** the dashboard's headers block all framing (backlog WS-10).
 
 Read-only. Revoke under API keys anytime.
 
+**Know what you share.** A share link carries a read key. Today that key can open every report for the site, including Visits, visit timelines and Heatmaps, not only the summary. A summary-only share scope is backlog WS-10.
+
+## Weekly digest
+
+Set `SLACK_WEBHOOK_URL`, then check Site → Settings → **Weekly Slack digest**. A summary posts to Slack on Mondays at 15:00 UTC.
+
 ## MCP (agents)
 
-No Slack digest. Point Cursor (or any MCP client) at `mcp/src/index.js` with:
+Point Cursor (or any MCP client) at `mcp/src/index.js` with:
 
-- `WISPSTAT_BASE_URL` — your Worker origin  
-- `WISPSTAT_API_KEY` — a **read** key from Settings  
+- `WISPSTAT_BASE_URL`: your Worker origin  
+- `WISPSTAT_API_KEY`: a **read** key from Settings  
 
 Tools: budget, summary, sources, live, visits, heatmap, visit timeline. Details in `mcp/README.md`.
 
@@ -99,11 +105,11 @@ WISPSTAT_BASE_URL=https://YOUR_WORKER WISPSTAT_API_KEY=wsk_… npm run smoke:mcp
 
 Visitors: no cookies by default; daily hashes; domain root + subdomains.  
 You: strong owner password; keep SETUP_TOKEN private.  
-Clients: share link sees that site’s summary only.  
+Clients: a share link can read every report for that site (see Share with a client).  
 Forms: submit events never include field values.
 
-Report product vulnerabilities privately: [security@heyeddi.com](mailto:security@heyeddi.com) —
-see [`SECURITY.md`](../SECURITY.md) for secure reporting steps and an operator checklist.
+Report product vulnerabilities privately: [security@heyeddi.com](mailto:security@heyeddi.com).
+See [`SECURITY.md`](../SECURITY.md) for secure reporting steps and an operator checklist.
 
 ## Data budget
 
