@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-11-16
 
-Holistic PM reviews: usefulness, gaps, delegated findings, recommended changes.
+Product reviews: usefulness, gaps, delegated findings, recommended changes.
 
 | Date | Type | Report |
 |------|------|--------|
