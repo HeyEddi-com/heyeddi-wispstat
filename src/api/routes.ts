@@ -456,8 +456,8 @@ export function registerApi(app: App): void {
     const keyId = generateToken(9);
     const now = Math.floor(Date.now() / 1000);
     await c.env.CORE.prepare(`
-      INSERT INTO api_keys (key_id, sid, kind, label, key_hash, scopes, allowed_origins, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO api_keys (key_id, sid, kind, label, key_hash, scopes, allowed_origins, created_at, share_token)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       keyId,
       opened.site.sid,
@@ -466,7 +466,8 @@ export function registerApi(app: App): void {
       await sha256(secret),
       JSON.stringify(kind === 'server' ? ['server'] : share ? ['share'] : ['read']),
       JSON.stringify(body.allowed_origins || []),
-      now
+      now,
+      share ? token : null
     ).run();
     return json(c.req.raw, opened.principal, { key_id: keyId, key: token }, 201);
   });
@@ -477,9 +478,15 @@ export function registerApi(app: App): void {
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
     const rows = await c.env.CORE.prepare(
-      'SELECT key_id, kind, label, created_at, last_used_day, revoked_at FROM api_keys WHERE sid = ? ORDER BY created_at DESC'
-    ).bind(opened.site.sid).all();
-    return json(c.req.raw, opened.principal, { data: rows.results });
+      'SELECT key_id, kind, label, scopes, share_token, created_at, last_used_day, revoked_at FROM api_keys WHERE sid = ? ORDER BY created_at DESC'
+    ).bind(opened.site.sid).all<{ scopes: string; share_token: string | null } & Record<string, unknown>>();
+    // Only share links keep their token, so the owner can copy them again. Other keys show no secret.
+    const data = rows.results.map(({ share_token, scopes, ...rest }) => ({
+      ...rest,
+      scopes: JSON.parse(scopes || '[]') as string[],
+      share_key: share_token,
+    }));
+    return json(c.req.raw, opened.principal, { data });
   });
 
   app.delete('/api/v1/sites/:site/api-keys/:id', async (c) => {

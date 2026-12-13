@@ -308,3 +308,33 @@ describe('WS-07 auto events are not custom events', () => {
     expect(byName['signup']).toMatchObject({ k: 1 });
   });
 });
+
+describe('share links stay visible in Settings', () => {
+  let cookie = '';
+  let siteId = '';
+  const post = (kind: string) =>
+    call(`/api/v1/sites/${siteId}/api-keys`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie, 'x-ws-csrf': '1' },
+      body: JSON.stringify({ label: `${kind} listed`, kind }),
+    });
+
+  beforeAll(async () => {
+    await applySchema();
+    cookie = await ensureOwnerSession();
+    siteId = (await ensureSite(cookie, { name: 'Shares', domain: 'example.com' })).siteId;
+  });
+
+  it('lists the token of a share link and of nothing else', async () => {
+    const share = (await (await post('share')).json()) as { key_id: string; key: string };
+    const read = (await (await post('read')).json()) as { key_id: string; key: string };
+    const listed = await call(`/api/v1/sites/${siteId}/api-keys`, { headers: { cookie } });
+    const rows = ((await listed.json()) as { data: Array<{ key_id: string; scopes: string[]; share_key: string | null }> }).data;
+    const shareRow = rows.find((r) => r.key_id === share.key_id)!;
+    const readRow = rows.find((r) => r.key_id === read.key_id)!;
+    expect(shareRow.share_key).toBe(share.key);
+    expect(shareRow.scopes).toEqual(['share']);
+    expect(readRow.share_key).toBeNull();
+    expect(JSON.stringify(rows)).not.toContain(read.key);
+  });
+});
