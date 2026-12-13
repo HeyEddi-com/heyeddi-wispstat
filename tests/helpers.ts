@@ -4,9 +4,11 @@ import worker from '../src/index';
 export const OWNER_EMAIL = 'owner@example.com';
 export const OWNER_PASSWORD = 'correct-horse';
 
+const pending: Promise<unknown>[] = [];
+
 export const testCtx = {
   waitUntil(promise: Promise<unknown>) {
-    return promise;
+    pending.push(promise);
   },
   passThroughOnException() {
     return undefined;
@@ -27,7 +29,9 @@ export async function call(
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   if (!headers.has('origin')) headers.set('origin', origin);
-  return worker.fetch(new Request(`${origin}${path}`, { ...init, headers }), env, testCtx);
+  const response = await worker.fetch(new Request(`${origin}${path}`, { ...init, headers }), env, testCtx);
+  await Promise.allSettled(pending.splice(0));
+  return response;
 }
 
 /**

@@ -150,9 +150,11 @@ export async function listVisits(env: Env, site: Site, filters: VisitFilters) {
       const start = session[0]!.ts;
       const end = session[session.length - 1]!.ts;
       const duration = Math.max(0, end - start);
-      const names = [...new Set(session.filter((r) => r.k === 1 && r.name).map((r) => r.name!))];
+      // Heat clicks and scroll marks are tracker noise; outbound, download and form events stay visible.
+      const shown = (r: { k: number; name: string | null }) => r.k === 1 || (r.k === 2 && !/^(hm|scroll)\./.test(r.name || ''));
+      const names = [...new Set(session.filter((r) => shown(r) && r.name).map((r) => r.name!))];
       const pv = session.filter((r) => r.k === 0).length;
-      const events = session.filter((r) => r.k === 1).length;
+      const events = session.filter(shown).length;
       const entry = session.find((r) => r.k === 0)?.path || session[0]!.path;
       const exit = [...session].reverse().find((r) => r.k === 0)?.path || session[session.length - 1]!.path;
 

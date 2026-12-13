@@ -40,7 +40,7 @@ export async function funnelReport(env: Env, site: Site, steps: string[], from: 
   for (const suffix of suffixes) {
     const table = partitionTables(suffix).ev;
     const rows = await env.INGEST.prepare(
-      `SELECT hex(vh) AS vh, name, ts FROM ${table} WHERE sid = ? AND k = 1 AND name IS NOT NULL ORDER BY ts LIMIT 20000`
+      `SELECT hex(vh) AS vh, name, ts FROM ${table} WHERE sid = ? AND k IN (1, 2) AND name IS NOT NULL ORDER BY ts LIMIT 20000`
     ).bind(site.sid).all<{ vh: string; name: string; ts: number }>();
     for (const row of rows.results) {
       if (row.name) hits.push({ vh: row.vh, name: row.name, ts: row.ts });

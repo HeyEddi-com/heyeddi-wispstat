@@ -267,8 +267,11 @@
       onNavigate();
     };
     history.replaceState = function (...args) {
+      const tracked = () => location.pathname + (hashMode ? location.hash : '');
+      const before = tracked();
       replaceState.apply(history, args);
-      onNavigate();
+      // replaceState often only rewrites the query or state; that is not a new page.
+      if (tracked() !== before) onNavigate();
     };
     window.addEventListener('popstate', onNavigate);
   }

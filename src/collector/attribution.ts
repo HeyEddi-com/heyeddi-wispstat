@@ -104,7 +104,7 @@ export async function handleAttribution(request: Request, env: Env): Promise<Res
   }
 
   const localDate = getLocalDate(now, site.tz);
-  const salt = await getSalt(env, site.site_id, localDate);
+  const salt = await getSalt(env, site.site_id, localDate, site.tz);
   const vh = await computeVisitorHash(salt, site.site_id, ip, userAgent);
   const vhHex = Array.from(vh).map((byte) => byte.toString(16).padStart(2, '0')).join('');
   const { vis } = partitionTables(getPartitionSuffix(localDate));

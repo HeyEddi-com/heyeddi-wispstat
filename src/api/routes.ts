@@ -13,6 +13,7 @@ import {
 } from '../lib/utils';
 import {
   assertCsrf,
+  assertScope,
   assertOwner,
   isResponse,
   loadSite,
@@ -59,6 +60,8 @@ async function open(request: Request, env: Env): Promise<{ principal: Principal 
   if (isResponse(principal)) return principal;
   const csrf = assertCsrf(request, principal);
   if (csrf) return csrf;
+  const scope = assertScope(request, principal);
+  if (scope) return scope;
   return { principal };
 }
 
@@ -446,6 +449,7 @@ export function registerApi(app: App): void {
     if (denied) return denied;
     const body = await c.req.json<{ label?: string; kind?: string; allowed_origins?: string[] }>();
     const kind = body.kind === 'server' ? 'server' : 'read';
+    const share = body.kind === 'share';
     const secret = generateToken(32);
     const prefix = kind === 'server' ? 'wss' : 'wsk';
     const token = `${prefix}_${opened.site.site_id}_${secret}`;
@@ -460,7 +464,7 @@ export function registerApi(app: App): void {
       kind,
       body.label || null,
       await sha256(secret),
-      JSON.stringify(kind === 'read' ? ['read'] : ['server']),
+      JSON.stringify(kind === 'server' ? ['server'] : share ? ['share'] : ['read']),
       JSON.stringify(body.allowed_origins || []),
       now
     ).run();

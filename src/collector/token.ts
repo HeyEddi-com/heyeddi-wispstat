@@ -5,30 +5,13 @@
 import type { Env } from '../lib/types';
 import { getConfig } from '../../wispstat.config';
 import { isValidSiteId, getLocalDate } from '../lib/utils';
+import { localDayEndSec } from '../lib/dates';
 import { getSalt } from '../lib/salt';
 import { computeVisitorHash, isBot } from '../lib/visitor';
 import { enforceLimits } from '../lib/ratelimit';
 import { mintVisitToken, visitTokenExpiry } from '../lib/visit-token';
 import { corsHeaders, getSiteCached, rateLimited } from './index';
 import { hostMatchesAnyDomain } from '../lib/domains';
-
-function localDayEndSec(day: string, tz: string): number {
-  // Approximate: noon UTC on day+1 adjusted via locale format — use epoch of next local midnight
-  const [ys, ms, ds] = day.split('-');
-  const y = Number(ys);
-  const m = Number(ms);
-  const d = Number(ds);
-  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
-    return Math.floor(Date.now() / 1000) + 86400;
-  }
-  // Iterate hours to find first UTC instant whose local date is day+1
-  const start = Date.UTC(y, m - 1, d, 0, 0, 0) / 1000;
-  for (let t = start; t < start + 48 * 3600; t += 3600) {
-    const local = getLocalDate(t, tz);
-    if (local > day) return t;
-  }
-  return start + 24 * 3600;
-}
 
 export async function handleVisitToken(request: Request, env: Env): Promise<Response> {
   const config = getConfig(env);
@@ -97,7 +80,7 @@ export async function handleVisitToken(request: Request, env: Env): Promise<Resp
   }
 
   const day = getLocalDate(now, site.tz);
-  const salt = await getSalt(env, site.site_id, day);
+  const salt = await getSalt(env, site.site_id, day, site.tz);
   const vh = await computeVisitorHash(salt, site.site_id, ip, userAgent);
   const vhHex = Array.from(vh).map((b) => b.toString(16).padStart(2, '0')).join('');
   const exp = visitTokenExpiry(now, localDayEndSec(day, site.tz));
