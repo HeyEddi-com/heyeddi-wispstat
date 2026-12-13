@@ -33,7 +33,7 @@ import { useRoute } from 'vue-router';
 import { useRange } from '../lib/range';
 
 const route = useRoute();
-const { from, to, setRange } = useRange();
+const { from, to, setRange, linkTo } = useRange();
 const fromInput = ref(from.value);
 const toInput = ref(to.value);
 
@@ -44,7 +44,7 @@ watch([from, to], () => {
 
 function link(suffix: string) {
   const base = `/sites/${route.params.siteId}`;
-  return suffix ? `${base}/${suffix}` : base;
+  return linkTo(suffix ? `${base}/${suffix}` : base);
 }
 
 function apply() {

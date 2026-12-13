@@ -43,7 +43,7 @@
 
     <div v-if="sites.length" class="sites">
       <article v-for="site in sites" :key="site.site_id" class="card site">
-        <router-link class="site-link" :to="`/sites/${site.site_id}`">
+        <router-link class="site-link" :to="linkTo(`/sites/${site.site_id}`)">
           <h2>{{ site.name }}</h2>
           <dl class="figures">
             <div>
@@ -59,6 +59,7 @@
               <dd>{{ money(site.revenue, site.currency) }}</dd>
             </div>
           </dl>
+          <Spark :values="site.sparkline" :label="`Visitors per day for ${site.name}`" />
         </router-link>
       </article>
     </div>
@@ -87,6 +88,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { ApiError, api } from '../lib/api';
+import Spark from '../components/Spark.vue';
 import { useRange } from '../lib/range';
 import { setAuthed } from '../lib/session';
 import { timezoneOptions } from '../lib/timezones';
@@ -108,7 +110,7 @@ interface Budget {
   shed: boolean;
 }
 
-const { qs } = useRange();
+const { qs, linkTo } = useRange();
 const sites = ref<Card[]>([]);
 const budget = ref<Budget | null>(null);
 const error = ref('');

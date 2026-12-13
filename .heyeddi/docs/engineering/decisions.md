@@ -80,3 +80,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** One account can be locked for a minute by 5 bad tries. An instance-wide lockout would let anyone lock the owner out.
 
+### 2026-12-13: Movers and landing pages get their own endpoints
+
+**Type:** decision
+
+**Context:** WS-16 asked for compare=1 on breakdown and sources. Movers need rows that exist in only one period, which a LIMIT-ed breakdown drops (WS-16, WS-17).
+
+**Decision:** GET /movers ranks changes per dimension (pages by views, referrers, countries and channels by visitors) with 3 gains and 3 losses each. GET /landing reads sessions_daily path-entry and flags pages with at least 20 sessions, in the top half by sessions, and a bounce rate of 70% or more.
+
+**Consequences:** breakdown and sources keep their current shape. Both endpoints read rollups only, so they cost no extra writes. Landing pages need sessions turned on for the site.
+
