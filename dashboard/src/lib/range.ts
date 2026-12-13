@@ -23,5 +23,11 @@ export function useRange() {
     router.replace({ query: { ...route.query, from: nextFrom, to: nextTo } });
   }
 
-  return { from, to, qs, setRange };
+  /** A link that keeps the chosen range, so switching tabs does not reset it. */
+  function linkTo(path: string) {
+    const { from: f, to: t } = route.query;
+    return typeof f === 'string' && typeof t === 'string' ? { path, query: { from: f, to: t } } : path;
+  }
+
+  return { from, to, qs, setRange, linkTo };
 }

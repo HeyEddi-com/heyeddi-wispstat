@@ -99,6 +99,8 @@ export async function siteSummary(env: Env, site: Site, range: Range) {
     delta: {
       visitors: delta(current?.visitors || 0, previous?.visitors || 0),
       pv: delta(current?.pv || 0, previous?.pv || 0),
+      events: delta(current?.events || 0, previous?.events || 0),
+      conversions: delta(goals?.conversions || 0, previousGoals?.conversions || 0),
       revenue: delta(revenue, previousRevenue),
     },
     sessions: site.sessions_enabled ? await sessionSummary(env, site.sid, range) : null,
