@@ -90,3 +90,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** breakdown and sources keep their current shape. Both endpoints read rollups only, so they cost no extra writes. Landing pages need sessions turned on for the site.
 
+### 2026-12-13: Share links keep their token
+
+**Type:** decision
+
+**Context:** Share links were shown once because only a hash was stored. Owners wanted them visible in Settings.
+
+**Decision:** api_keys.share_token stores the full token for share keys only (migration 0006_share_token). The owner-only key list returns it as share_key. Read and server keys still show no secret.
+
+**Consequences:** A database leak exposes share links, which read visitors, pageviews and revenue only. Revoke a link to cut access. Links made before this change have no stored token and cannot be shown again.
+
