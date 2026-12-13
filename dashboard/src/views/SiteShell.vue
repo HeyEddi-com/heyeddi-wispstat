@@ -9,10 +9,8 @@
       <router-link :to="link('sources')">Sources</router-link>
       <router-link :to="link('goals')">Goals</router-link>
       <router-link :to="link('funnels')">Funnels</router-link>
-      <router-link :to="link('retention')">Retention</router-link>
       <router-link :to="link('breakdown/path')">Pages</router-link>
       <router-link :to="link('breakdown/event')">Events</router-link>
-      <router-link :to="link('breakdown/lang')">Languages</router-link>
       <router-link :to="link('utm')">UTM links</router-link>
       <router-link :to="link('export')">Export</router-link>
       <router-link :to="link('settings')">Settings</router-link>
@@ -20,7 +18,10 @@
     <form class="toolbar range" @submit.prevent="apply">
       <label>From <input v-model="fromInput" type="date" /></label>
       <label>To <input v-model="toInput" type="date" /></label>
-      <button type="submit">Apply</button>
+      <div class="apply-field">
+        <span aria-hidden="true">Apply</span>
+        <button type="submit">Apply</button>
+      </div>
     </form>
     <router-view />
   </div>

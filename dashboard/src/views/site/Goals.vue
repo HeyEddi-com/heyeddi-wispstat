@@ -1,7 +1,12 @@
 <template>
   <div>
     <p v-if="error" class="error">{{ error }}</p>
-    <table>
+    <div class="toolbar">
+      <button type="button" @click="adding = !adding">{{ adding ? 'Close' : 'New goal' }}</button>
+    </div>
+    <p class="hint">A goal counts visits that hit a path or an event name. It is not a campaign. Campaigns arrive on the URL as <code>utm_campaign</code> and show up under Sources and UTM.</p>
+    <p v-if="!goals.length" class="empty">No goals yet.</p>
+    <table v-else>
       <thead><tr><th>Name</th><th>Kind</th><th>Match</th><th>Pattern</th><th></th></tr></thead>
       <tbody>
         <tr v-for="goal in goals" :key="goal.goal_id">
@@ -13,7 +18,7 @@
         </tr>
       </tbody>
     </table>
-    <form class="card" @submit.prevent="create">
+    <form v-if="adding" class="card" @submit.prevent="create">
       <h2>New goal</h2>
       <label>Name <input v-model="name" required /></label>
       <label>Kind
@@ -48,10 +53,15 @@ const kind = ref('event');
 const matchType = ref('exact');
 const pattern = ref('');
 const error = ref('');
+const adding = ref(false);
 
 async function load() {
-  const body = await api<{ data: Goal[] }>(`/api/v1/sites/${route.params.siteId}/goals`);
-  goals.value = body.data;
+  try {
+    const body = await api<{ data: Goal[] }>(`/api/v1/sites/${route.params.siteId}/goals`);
+    goals.value = body.data || [];
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not load goals';
+  }
 }
 
 async function create() {

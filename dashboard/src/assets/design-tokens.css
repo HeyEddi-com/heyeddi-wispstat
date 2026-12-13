@@ -1,18 +1,19 @@
 :root {
-  --app-bg: #0b1220;
-  --app-bg-glow: #122036;
-  --app-surface: #121a2b;
-  --app-surface-2: #182235;
-  --app-text: #e8eef5;
-  --app-text-muted: #8b9bb4;
-  --app-accent: #3ddc97;
-  --app-accent-dim: #1fa86a;
-  --app-accent-soft: color-mix(in srgb, #3ddc97 16%, transparent);
-  --app-border: #243049;
-  --app-danger: #ff6b6b;
-  --app-ok: #3ddc97;
-  --app-font-display: "Space Grotesk", system-ui, sans-serif;
-  --app-font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --app-bg: #101010;
+  --app-bg-glow: #1a1a1a;
+  --app-surface: #1a1a1a;
+  --app-surface-2: #1a1a1a;
+  --app-text: #f2f0eb;
+  --app-text-muted: #a8a49a;
+  --app-accent: #2f6b4f;
+  --app-accent-ink: #e8f2ec;
+  --app-accent-dim: #244f3b;
+  --app-accent-soft: color-mix(in srgb, #2f6b4f 22%, transparent);
+  --app-border: #2c2c2c;
+  --app-danger: #c45c4a;
+  --app-ok: #e8f2ec;
+  --app-font-display: "Newsreader", Georgia, serif;
+  --app-font-body: "DM Sans", system-ui, sans-serif;
   --app-font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --app-radius: 10px;
   --app-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
@@ -35,10 +36,7 @@ body {
   margin: 0;
   font-family: var(--app-font-body);
   color: var(--app-text);
-  background:
-    radial-gradient(1200px 600px at 12% -10%, var(--app-bg-glow), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, color-mix(in srgb, var(--app-accent) 8%, transparent), transparent 50%),
-    var(--app-bg);
+  background: var(--app-bg);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -86,7 +84,58 @@ h3 {
   margin: 1rem 0;
 }
 
+.subnav {
+  flex-wrap: wrap;
+  overflow: visible;
+  align-items: center;
+  padding-bottom: 0.35rem;
+}
+
+.toolbar label,
+.filters label,
+.range label,
+.apply-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.range input,
+.range select,
+.filters input,
+.filters select,
+.apply-field button {
+  height: 2.75rem;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.apply-field > span {
+  visibility: hidden;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  user-select: none;
+}
+
+.apply-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.toolbar button,
+.filters button,
+.range button {
+  width: auto;
+  align-self: auto;
+}
+
 .subnav a {
+  flex: 0 0 auto;
   color: var(--app-text-muted);
   padding: 0.35rem 0.65rem;
   border-radius: 999px;
@@ -94,9 +143,8 @@ h3 {
   font-size: 0.92rem;
 }
 
-.subnav a.router-link-active,
 .subnav a.router-link-exact-active {
-  color: var(--app-bg);
+  color: var(--app-accent-ink);
   background: var(--app-accent);
   border-color: var(--app-accent);
 }
@@ -136,7 +184,7 @@ textarea:focus {
 button {
   padding: 0.65rem 1.1rem;
   background: var(--app-accent);
-  color: #062116;
+  color: var(--app-accent-ink);
   border: 0;
   border-radius: 8px;
   cursor: pointer;

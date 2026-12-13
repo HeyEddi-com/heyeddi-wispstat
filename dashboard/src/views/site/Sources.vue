@@ -15,8 +15,10 @@
         </select>
       </label>
     </div>
+    <p class="hint">A campaign is the <code>utm_campaign</code> on a link someone clicked. You do not create campaigns here. A goal is a path or event you define on the Goals tab.</p>
     <p v-if="error" class="error">{{ error }}</p>
-    <table>
+    <p v-else-if="!rows.length" class="empty">No sources in this range.</p>
+    <table v-else>
       <thead>
         <tr><th>Channel</th><th>Source</th><th>Campaign</th><th>Visitors</th><th>Conv. rate</th><th>Revenue</th><th>Rev / visitor</th></tr>
       </thead>
@@ -26,9 +28,9 @@
           <td>{{ row.source }}</td>
           <td>{{ row.campaign }}</td>
           <td>{{ row.visitors }}</td>
-          <td>{{ Math.round(row.conv_rate * 1000) / 10 }}%</td>
-          <td>{{ row.value }}</td>
-          <td>{{ Math.round(row.revenue_per_visitor * 100) / 100 }}</td>
+          <td>{{ rate(row.conv_rate) }}</td>
+          <td>{{ money(row.value) }}</td>
+          <td>{{ money(row.revenue_per_visitor) }}</td>
         </tr>
       </tbody>
     </table>
@@ -59,6 +61,15 @@ const goals = ref<Array<{ goal_id: number; name: string }>>([]);
 const rows = ref<Row[]>([]);
 const error = ref('');
 
+function rate(value: number | undefined) {
+  if (value == null || Number.isNaN(value)) return '—';
+  return `${Math.round(value * 1000) / 10}%`;
+}
+
+function money(value: number | undefined) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(value || 0);
+}
+
 async function load() {
   const id = route.params.siteId;
   const goalQs = goal.value ? `&goal=${goal.value}` : '';
@@ -71,9 +82,17 @@ async function load() {
 }
 
 onMounted(async () => {
-  const body = await api<{ data: Array<{ goal_id: number; name: string }> }>(`/api/v1/sites/${route.params.siteId}/goals`);
-  goals.value = body.data;
+  try {
+    const body = await api<{ data: Array<{ goal_id: number; name: string }> }>(`/api/v1/sites/${route.params.siteId}/goals`);
+    goals.value = body.data || [];
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not load goals';
+  }
   await load();
 });
 watch([level, goal, qs], load);
 </script>
+
+<style scoped>
+.empty { color: var(--app-text-muted); }
+</style>

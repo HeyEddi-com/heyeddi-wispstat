@@ -28,7 +28,7 @@
       <p class="hint">Agent access: create a read API key and point the Wispstat MCP at this Worker (see <code>mcp/README.md</code>).</p>
       <label><input v-model="site.upgrade_direct" type="checkbox" /> Upgrade a Direct first touch when a later visit has a source</label>
       <label><input v-model="site.consent_mode" type="checkbox" /> Consented mode (requires your own banner + ws-consent.js)</label>
-      <p v-if="site.consent_mode" style="color:#a60">Consented mode stores a first-party ID. Use ws-consent.js and obtain legal consent first.</p>
+      <p v-if="site.consent_mode" class="hint">Consented mode stores a first-party ID. Use ws-consent.js and obtain legal consent first.</p>
       <button type="submit">Save settings</button>
     </form>
     <form class="card" @submit.prevent="saveProps">

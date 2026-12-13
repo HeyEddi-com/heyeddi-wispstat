@@ -119,8 +119,10 @@ export async function heatmapForDay(env: Env, site: Site, day: string, pathFilte
     grid.push({ gx: Number(gx), gy: Number(gy), clicks });
   }
 
+  const domains = JSON.parse(site.domains || '[]') as string[];
   return {
     day,
+    host: domains[0] || '',
     path: focusPath,
     grid_size: HEAT_GRID,
     source,

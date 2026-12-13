@@ -127,7 +127,7 @@
         <section id="heatmaps" class="section" aria-labelledby="heatmaps-title">
           <h2 id="heatmaps-title">Heatmaps</h2>
           <p class="section-body">
-            Site → Heatmaps: aggregate attention (grid clicks + scroll depth). Not a CSS screenshot overlay and not session replay.
+            Site → Heatmaps: a screenshot of the page with click intensity on top. Refresh page asks for a new shot. Not session replay.
           </p>
         </section>
 
@@ -166,10 +166,36 @@
           </div>
         </section>
 
+        <section id="revenue" class="section" aria-labelledby="revenue-title">
+          <h2 id="revenue-title">Revenue</h2>
+          <p class="section-body">
+            Revenue is not a pageview. Create a goal whose pattern matches an event name, then send a number on that event.
+            The site has one currency. Overview → the chart → Revenue shows the daily sum.
+          </p>
+          <pre>wispstat('event', 'purchase', { value: 49 })</pre>
+        </section>
+
+        <section id="goals" class="section" aria-labelledby="goals-title">
+          <h2 id="goals-title">Goals, funnels, campaigns</h2>
+          <p class="section-body">
+            A <strong>goal</strong> is a path or event name you define. It counts conversions. It is not a campaign.
+            A <strong>funnel</strong> is two or more of those event names, in order. Steps are picked from events you already sent.
+            A <strong>campaign</strong> is <code>utm_campaign</code> on a URL someone opened. You do not create campaigns inside Wispstat.
+          </p>
+        </section>
+
+        <section id="utm" class="section" aria-labelledby="utm-title">
+          <h2 id="utm-title">UTM</h2>
+          <p class="section-body">
+            Put <code>utm_source</code>, <code>utm_medium</code>, and <code>utm_campaign</code> on a link. The UTM tab lists every value that arrived.
+            Generate a link is optional. It saves a URL and shows how many visitors matched that source and campaign.
+          </p>
+        </section>
+
         <section id="mcp" class="section" aria-labelledby="mcp-title">
           <h2 id="mcp-title">MCP</h2>
           <p class="section-body">
-            Agents use a thin MCP server (<code>mcp/</code>) with a read API key — no Slack digest, no Firebase.
+            Agents use a thin MCP server (<code>mcp/</code>) with a read API key. A weekly Slack digest is a separate option in each site's Settings.
             Tools: budget, summary, sources, live, visits, timeline. See <code>mcp/README.md</code>.
           </p>
         </section>
@@ -243,6 +269,9 @@ const navItems = [
   { id: 'visits', label: 'Visits' },
   { id: 'heatmaps', label: 'Heatmaps' },
   { id: 'events', label: 'Custom events' },
+  { id: 'revenue', label: 'Revenue' },
+  { id: 'goals', label: 'Goals and funnels' },
+  { id: 'utm', label: 'UTM' },
   { id: 'mcp', label: 'MCP' },
   { id: 'share', label: 'Share' },
   { id: 'security', label: 'Security' },

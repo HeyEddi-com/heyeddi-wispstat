@@ -4,14 +4,13 @@
       <div>
         <p class="kicker">Same-day journeys</p>
         <h1>Visits</h1>
-        <p class="lede">Timelines from raw hits — no replay. Filters use approximate 30‑min sessions.</p>
+        <p class="lede">Visits across the range above. The list is the last day in that range. Raw detail lasts about 3 days.</p>
       </div>
     </div>
 
     <p v-if="error" class="error">{{ error }}</p>
 
     <form class="card filters" @submit.prevent="reload">
-      <label>Day <input v-model="day" type="date" required /></label>
       <label>Visitor hash <input v-model="vh" placeholder="optional hex" class="mono" /></label>
       <label>Min duration (s) <input v-model.number="minDuration" type="number" min="0" placeholder="0" /></label>
       <label>Has event
@@ -30,8 +29,21 @@
           <option value="file_download">file_download</option>
         </select>
       </label>
-      <button type="submit">Apply</button>
+      <div class="apply-field">
+        <span aria-hidden="true">Apply</span>
+        <button type="submit">Apply</button>
+      </div>
     </form>
+
+    <section class="card">
+      <h2>Visits in range</h2>
+      <Chart :points="series" label="Visits per day" />
+      <dl class="figures">
+        <div><dt>Visits</dt><dd>{{ totals.visits.toLocaleString() }}</dd></div>
+        <div><dt>Pageviews</dt><dd>{{ totals.pv.toLocaleString() }}</dd></div>
+        <div><dt>Events</dt><dd>{{ totals.events.toLocaleString() }}</dd></div>
+      </dl>
+    </section>
 
     <section v-if="typical.length" class="card">
       <h2>Typical paths (filtered set)</h2>
@@ -82,8 +94,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import Chart from '../../components/Chart.vue';
 import { ApiError, api } from '../../lib/api';
 import { useRange } from '../../lib/range';
 
@@ -110,14 +123,16 @@ interface Timeline {
 }
 
 const route = useRoute();
-const { to } = useRange();
-const day = ref(to.value);
+const { from, to, qs } = useRange();
+const day = computed(() => to.value);
 const vh = ref('');
 const minDuration = ref<number | undefined>(undefined);
 const hasEvent = ref('');
 const missingEvent = ref('');
 const rows = ref<VisitRow[]>([]);
 const typical = ref<Array<{ path: string; visits: number }>>([]);
+const series = ref<Array<{ label: string; value: number }>>([]);
+const totals = ref({ visits: 0, pv: 0, events: 0 });
 const selected = ref<VisitRow | null>(null);
 const detail = ref<Timeline | null>(null);
 const error = ref('');
@@ -137,7 +152,7 @@ async function reload() {
   detail.value = null;
   selected.value = null;
   try {
-    const params = new URLSearchParams({ day: day.value });
+    const params = new URLSearchParams({ from: from.value, to: to.value, day: day.value });
     if (vh.value.trim()) params.set('vh', vh.value.trim());
     if (minDuration.value != null && minDuration.value > 0) params.set('min_duration', String(minDuration.value));
     if (hasEvent.value) params.set('has_event', hasEvent.value);
@@ -145,9 +160,18 @@ async function reload() {
     const body = await api<{
       data: VisitRow[];
       typical_paths: Array<{ path: string; visits: number }>;
+      series?: Array<{ day: string; visits: number; pv: number; events: number }>;
     }>(`/api/v1/sites/${route.params.siteId}/visits?${params}`);
     rows.value = body.data;
     typical.value = body.typical_paths || [];
+    series.value = (body.series || []).map((point) => ({
+      label: new Date(`${point.day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+      value: point.visits,
+    }));
+    totals.value = (body.series || []).reduce(
+      (sum, point) => ({ visits: sum.visits + point.visits, pv: sum.pv + point.pv, events: sum.events + point.events }),
+      { visits: 0, pv: 0, events: 0 }
+    );
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load visits';
     rows.value = [];
@@ -171,6 +195,7 @@ async function open(row: VisitRow) {
 }
 
 onMounted(reload);
+watch(qs, reload);
 </script>
 
 <style scoped>
@@ -316,4 +341,7 @@ onMounted(reload);
 .empty {
   color: var(--app-text-muted);
 }
+.figures { display: flex; gap: 2rem; margin: 1rem 0 0; }
+.figures dt { margin: 0; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--app-text-muted); }
+.figures dd { margin: 0.15rem 0 0; font-family: var(--app-font-mono); font-size: 1.35rem; }
 </style>
