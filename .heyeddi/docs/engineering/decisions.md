@@ -29,3 +29,44 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 **Decision:** `npm run setup` creates D1/KV (and optional R2), rewrites `database_id` / KV `id` in `wrangler.toml`, uploads secrets, migrates, builds, deploys.
 
 **Consequences:** Operators must run setup in a logged-in terminal; agent shells block live deploy (local-first).
+
+### 2026-12-13: Beacon rate limits stay in isolate memory
+
+**Type:** decision
+
+**Context:** The KV counter wrote twice per beacon, against about 1,000 KV writes a day on the free plan (WS-05).
+
+**Decision:** enforceLimits counts in memory only. Login and claim failures use KV, written only on a failure (src/auth/throttle.ts).
+
+**Consequences:** Each isolate limits the traffic it sees, so the limit is per location, not global. A Workers Rate Limiting binding is the upgrade path.
+
+### 2026-12-13: Auto events are kind 2
+
+**Type:** decision
+
+**Context:** Heat clicks, scroll marks, outbound, download and form events were stored as custom events and inflated Events, the event breakdown and prefix goals (WS-07).
+
+**Decision:** The collector stores them with k=2 and skips goal matching. Rollups for heat and scroll read k IN (1,2) so rows written before this change still count. Funnels read k IN (1,2). The visits explorer keeps outbound, download and form events but hides hm.* and scroll.*.
+
+**Consequences:** Events written in the 3 days before deploy still count as custom events until their partition is dropped. Heat sampling or opt-in is not built: the per-page cap of 30 clicks stays.
+
+### 2026-12-13: Share keys are read keys with the share scope
+
+**Type:** gotcha
+
+**Context:** api_keys.kind has a CHECK of read or server, so a new kind needs a table rebuild (WS-10).
+
+**What bites:** A share link is kind read with scopes ["share"]. assertScope allows GET summary, timeseries and sources only. Keys with scope read are not limited. The Worker removes X-Frame-Options and frame-ancestors none for /embed/ responses.
+
+**Consequences:** Share links created before this change carry scope read and keep full access. Revoke and recreate them.
+
+### 2026-12-13: Hourly cron closes today and skips unchanged days
+
+**Type:** gotcha
+
+**Context:** Reports read only closed days, so today showed 0 (WS-01), and every closed day was rebuilt hourly (WS-06).
+
+**What bites:** runHourly calls closeDay for every retained day up to the site-local today unless day_close holds the partition's current MAX(id). closeDay stores that MAX(id) as the day_close value.
+
+**Consequences:** Old day_close values of 1 cause one extra rebuild per day after deploy.
+

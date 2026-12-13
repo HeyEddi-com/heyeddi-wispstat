@@ -113,6 +113,16 @@ export function assertCsrf(request: Request, principal: Principal): Response | n
   return null;
 }
 
+/** A share key reads the headline reports only. Read keys and sessions are not limited here. */
+const SHARE_PATHS = /^\/api\/v1\/sites\/[^/]+\/(summary|timeseries|sources)$/;
+
+export function assertScope(request: Request, principal: Principal): Response | null {
+  if (principal.kind !== 'key' || principal.scopes.includes('read')) return null;
+  if (principal.scopes.includes('share') && request.method === 'GET'
+    && SHARE_PATHS.test(new URL(request.url).pathname)) return null;
+  return errorResponse('forbidden', 'This key cannot read this report', 403);
+}
+
 export function assertOwner(principal: Principal): Response | null {
   if (principal.kind !== 'user' || principal.role !== 'owner') {
     return errorResponse('forbidden', 'Owner required', 403);

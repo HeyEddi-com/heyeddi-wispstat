@@ -39,7 +39,7 @@
     </form>
     <section class="card share">
       <h2>Share with a client</h2>
-      <p class="hint">Creates a read-only link they can open or iframe. Shown once — copy it now.</p>
+      <p class="hint">Creates a link they can open or iframe. It shows visitors, pageviews and revenue only. Shown once. Copy it now.</p>
       <label>Label <input v-model="shareLabel" placeholder="Acme client" /></label>
       <button type="button" @click="createShareLink" :disabled="sharing">
         {{ sharing ? 'Creating…' : 'Create share link' }}
@@ -204,7 +204,7 @@ async function createShareLink() {
       method: 'POST',
       body: JSON.stringify({
         label: shareLabel.value || 'Client share',
-        kind: 'read',
+        kind: 'share',
         allowed_origins: [],
       }),
     });

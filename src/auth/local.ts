@@ -4,10 +4,29 @@
 
 import type { Env } from '../lib/types';
 import { getConfig, CONSTANTS } from '../../wispstat.config';
-import { generateToken, errorResponse, sha256 } from '../lib/utils';
+import { generateToken, errorResponse, sha256, timingSafeEqual } from '../lib/utils';
+import { authBlocked, authFailed } from './throttle';
 import { clearSessionCookie, parseCookies, sessionCookieName, setSessionCookie } from './cookies';
 
 const SESSION_TTL_SEC = 7 * 86400;
+
+function sameText(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  return timingSafeEqual(enc.encode(a), enc.encode(b));
+}
+
+async function readBody<T>(request: Request): Promise<T | null> {
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? (body as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function tooMany(): Response {
+  return errorResponse('too_many_attempts', 'Too many failed attempts. Try again in a minute.', 429);
+}
 
 /**
  * POST /auth/claim
@@ -28,13 +47,15 @@ export async function handleClaim(request: Request, env: Env): Promise<Response>
     return errorResponse('already_claimed', 'Instance already claimed', 403);
   }
 
-  const body = await request.json() as {
-    setup_token: string;
-    email: string;
-    password: string;
-  };
+  const body = await readBody<{ setup_token: string; email: string; password: string }>(request);
+  if (!body) return errorResponse('invalid_json', 'Request body must be JSON', 400);
 
-  if (body.setup_token !== config.setupToken) {
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (await authBlocked(env, ip, 'claim', nowSec)) return tooMany();
+
+  if (typeof body.setup_token !== 'string' || !sameText(body.setup_token, config.setupToken)) {
+    await authFailed(env, ip, 'claim', nowSec);
     return errorResponse('invalid_token', 'Invalid setup token', 403);
   }
 
@@ -92,21 +113,22 @@ export async function handleLogin(request: Request, env: Env): Promise<Response>
     return errorResponse('method_not_allowed', 'POST required', 405);
   }
 
-  const body = await request.json() as {
-    email: string;
-    password: string;
-  };
+  const body = await readBody<{ email: string; password: string }>(request);
+  if (!body || typeof body.email !== 'string' || typeof body.password !== 'string') {
+    return errorResponse('invalid_json', 'Request body must be JSON with email and password', 400);
+  }
+
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (await authBlocked(env, ip, body.email, nowSec)) return tooMany();
 
   const user = await env.CORE.prepare(
     "SELECT user_id, pw_hash FROM users WHERE provider = 'local' AND email = ?"
   ).bind(body.email).first<{ user_id: string; pw_hash: string }>();
 
-  if (!user || !user.pw_hash) {
-    return errorResponse('invalid_credentials', 'Invalid email or password', 401);
-  }
-
-  const valid = await verifyPassword(body.password, user.pw_hash);
-  if (!valid) {
+  const valid = !!user?.pw_hash && (await verifyPassword(body.password, user.pw_hash));
+  if (!user || !valid) {
+    await authFailed(env, ip, body.email, nowSec);
     return errorResponse('invalid_credentials', 'Invalid email or password', 401);
   }
 
@@ -220,5 +242,5 @@ async function verifyPassword(password: string, storedHash: string): Promise<boo
   const hashBytes = new Uint8Array(derived);
   const hash = btoa(String.fromCharCode(...hashBytes));
 
-  return hash === expectedHash;
+  return sameText(hash, expectedHash);
 }
