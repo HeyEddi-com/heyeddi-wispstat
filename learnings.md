@@ -1,6 +1,6 @@
-# Learnings — heyeddi-wispstat
+# Learnings - heyeddi-wispstat
 
-## 2026-11-03 — Pre-deploy ritual
+## 2026-11-03 - Pre-deploy ritual
 
 **Context:** Production readiness beyond unit tests.
 
@@ -11,13 +11,13 @@
 
 **Notes:** Live Cloudflare mutate stays operator-terminal (local-first). Agents may plan/typecheck/test/build and document; humans run `setup` / `deploy` / secret puts.
 
-## 2026-11-03 — Marketing + app hosts (superseded)
+## 2026-11-03 - Marketing + app hosts (superseded)
 
 **Context:** Tried CF subdomain zone for `wispstat.heyeddi.com` while apex stayed on GCP.
 
 **Notes:** Free plan rejects subdomain zones (error 1116). Superseded by Firebase marketing + Worker app below.
 
-## 2026-11-03 — Marketing Firebase, app Worker
+## 2026-11-03 - Marketing Firebase, app Worker
 
 **Context:** Keep apex DNS on GCP; avoid CF Free subdomain-zone limits.
 
@@ -28,7 +28,7 @@
 
 **Notes:** See `docs/wispstat-domains.md`. Terraform apply + `npm run deploy` in `marketing/` are human (local-first).
 
-## 2026-11-04 — Security contact via heyeddi.com catch-all
+## 2026-11-04 - Security contact via heyeddi.com catch-all
 
 **Context:** OSS readiness needed a private vuln mailbox; heyeddi.com has catch-all mail.
 
@@ -38,7 +38,7 @@
 3. Include operator hardening checklist (SETUP_TOKEN, share links, no `.dev.vars` in git).
 4. Point README / operator guide / marketing `/docs#security` at the same address + file.
 
-## 2026-11-03 — Firebase Hosting ADC quota project (fixed in TF)
+## 2026-11-03 - Firebase Hosting ADC quota project (fixed in TF)
 
 **Context:** `google_firebase_hosting_site` failed with 403: user ADC has no quota project → consumer `projects/32555940559` → `SERVICE_DISABLED`.
 
