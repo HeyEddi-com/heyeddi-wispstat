@@ -39,6 +39,7 @@ import { hostMatchesAnyDomain, resolveSiteDomain } from '../lib/domains';
 import { listVisits, parseVisitFilters, visitSpan, visitTimeline } from './visits';
 import { heatmapForDay, parseHeatQuery } from './heatmap';
 import { deleteFunnel, funnelReport, fxTable, listFunnels, retentionReport, saveFunnel } from './insights';
+import { properties, utmArgs, utmLinksWithTraffic } from './utm';
 
 type App = Hono<{ Bindings: Env }>;
 
@@ -516,10 +517,29 @@ export function registerApi(app: App): void {
   app.get('/api/v1/sites/:site/utm-links', async (c) => {
     const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
     if (opened instanceof Response) return opened;
+    const range = rangeFor(c.req.raw, opened.site);
+    if (range instanceof Response) return range;
     const rows = await c.env.CORE.prepare(
       'SELECT id, label, base_url, utm_source, utm_medium, utm_campaign, utm_content, utm_term, full_url, created_at FROM utm_links WHERE sid = ? ORDER BY created_at DESC'
-    ).bind(opened.site.sid).all();
-    return json(c.req.raw, opened.principal, { data: rows.results });
+    ).bind(opened.site.sid).all<{ id: number; utm_source: string | null; utm_medium: string | null; utm_campaign: string | null; utm_content: string | null; utm_term: string | null }>();
+    const data = await utmLinksWithTraffic(c.env, opened.site, range, rows.results);
+    return json(c.req.raw, opened.principal, { data });
+  });
+
+  app.get('/api/v1/sites/:site/utm-args', async (c) => {
+    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
+    if (opened instanceof Response) return opened;
+    const range = rangeFor(c.req.raw, opened.site);
+    if (range instanceof Response) return range;
+    return json(c.req.raw, opened.principal, envelope(opened.site, range, await utmArgs(c.env, opened.site, range), null, 60), 200, 60);
+  });
+
+  app.get('/api/v1/sites/:site/properties', async (c) => {
+    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
+    if (opened instanceof Response) return opened;
+    const range = rangeFor(c.req.raw, opened.site);
+    if (range instanceof Response) return range;
+    return json(c.req.raw, opened.principal, envelope(opened.site, range, await properties(c.env, opened.site, range), null, 60), 200, 60);
   });
 
   app.post('/api/v1/sites/:site/utm-links', async (c) => {

@@ -80,3 +80,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** One account can be locked for a minute by 5 bad tries. An instance-wide lockout would let anyone lock the owner out.
 
+### 2026-12-13: UTM arguments and event properties are rolled up at day close
+
+**Type:** decision
+
+**Context:** Raw partitions are dropped after about 3 days. utm_content and utm_term, and the property columns p1 to p3, existed only there, so older ranges lost them (WS-22).
+
+**Decision:** Day close writes utm_args_daily (all five UTM arguments, visitors, pv) and fills props_daily from the prop_defs slot to key map. Reads use the live partition, then the rollup, then sources_daily with blank content and term for days closed earlier. Saved links report visitors and pv for every UTM value they set.
+
+**Consequences:** Property visitors are summed per day, so a returning visitor counts once per day. Days closed before this release show no properties and no content or term.
+

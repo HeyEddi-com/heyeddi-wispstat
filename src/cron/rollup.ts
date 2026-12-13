@@ -3,6 +3,7 @@
  * Aggregation runs in INGEST. Results are written to CORE.
  */
 
+import { propRowsForDay, utmArgRowsForDay } from './utm';
 import type { Env } from '../lib/types';
 import { shiftDate } from '../lib/dates';
 import { getLocalDate } from '../lib/utils';
@@ -156,6 +157,8 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
     env.CORE.prepare('DELETE FROM sessions_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
     env.CORE.prepare('DELETE FROM heat_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
     env.CORE.prepare('DELETE FROM scroll_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
+    env.CORE.prepare('DELETE FROM utm_args_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
+    env.CORE.prepare('DELETE FROM props_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
   ];
 
   if (exists) {
@@ -281,6 +284,19 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(site.sid, day, row.dim, row.k || '', row.sessions, row.pv, row.bounces, row.dur_s_sum, row.dur_n));
       }
+    }
+
+    for (const row of await utmArgRowsForDay(env, site.sid, day)) {
+      statements.push(env.CORE.prepare(`
+        INSERT INTO utm_args_daily (sid, day, source, medium, campaign, content, term, visitors, pv)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(site.sid, day, row.source, row.medium, row.campaign, row.content, row.term, row.visitors, row.pv));
+    }
+    for (const row of await propRowsForDay(env, site.sid, day)) {
+      statements.push(env.CORE.prepare(`
+        INSERT INTO props_daily (sid, day, event, key, value, converters, value_x100)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).bind(site.sid, day, row.event, row.key, row.value, row.visitors, row.value_x100));
     }
 
     const heatRows = await env.INGEST.prepare(`

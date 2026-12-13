@@ -2,7 +2,7 @@
   <div>
     <p v-if="error" class="error">{{ error }}</p>
     <p class="hint">
-      These rows are the UTM values already on incoming links. Add <code>utm_source</code>, <code>utm_medium</code>, and <code>utm_campaign</code> to a URL and they show up here. A goal is not a campaign.
+      These rows are the UTM values already on incoming links. Add <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_content</code>, and <code>utm_term</code> to a URL and they show up here. A goal is not a campaign.
     </p>
     <div class="toolbar">
       <button type="button" @click="open = true">Generate a link</button>
@@ -10,13 +10,15 @@
     <p v-if="!rows.length && !error" class="empty">No UTM values in this range.</p>
     <table v-else>
       <thead>
-        <tr><th>Source</th><th>Medium</th><th>Campaign</th><th>Visitors</th><th>Pageviews</th></tr>
+        <tr><th>Source</th><th>Medium</th><th>Campaign</th><th>Content</th><th>Term</th><th>Visitors</th><th>Pageviews</th></tr>
       </thead>
       <tbody>
         <tr v-for="(row, index) in rows" :key="index">
           <td>{{ row.source || '—' }}</td>
           <td>{{ row.medium || '—' }}</td>
           <td>{{ row.campaign || '—' }}</td>
+          <td>{{ row.content || '-' }}</td>
+          <td>{{ row.term || '-' }}</td>
           <td>{{ row.visitors.toLocaleString() }}</td>
           <td>{{ row.pv.toLocaleString() }}</td>
         </tr>
@@ -31,6 +33,8 @@
         <label>Source <input v-model="form.utm_source" /></label>
         <label>Medium <input v-model="form.utm_medium" /></label>
         <label>Campaign <input v-model="form.utm_campaign" /></label>
+        <label>Content <input v-model="form.utm_content" /></label>
+        <label>Term <input v-model="form.utm_term" /></label>
         <p v-if="made" class="ok">{{ made }}</p>
         <div class="actions">
           <button type="submit">Save link</button>
@@ -39,7 +43,7 @@
         <ul>
           <li v-for="link in links" :key="link.id">
             <span>{{ link.label || link.full_url }}</span>
-            <span class="muted">{{ viewsFor(link) }} visitors</span>
+            <span class="muted">{{ link.visitors.toLocaleString() }} visitors</span>
             <button type="button" class="ghost" @click="copy(link.full_url)">Copy</button>
           </li>
         </ul>
@@ -58,6 +62,8 @@ interface Row {
   source: string;
   medium: string;
   campaign: string;
+  content: string;
+  term: string;
   visitors: number;
   pv: number;
 }
@@ -67,6 +73,8 @@ interface Link {
   full_url: string;
   utm_campaign: string | null;
   utm_source: string | null;
+  visitors: number;
+  pv: number;
 }
 
 const route = useRoute();
@@ -76,25 +84,16 @@ const links = ref<Link[]>([]);
 const error = ref('');
 const open = ref(false);
 const made = ref('');
-const form = reactive({ label: '', base_url: '', utm_source: '', utm_medium: '', utm_campaign: '' });
-
-function viewsFor(link: Link) {
-  const match = rows.value.filter((row) => {
-    if (link.utm_campaign && row.campaign !== link.utm_campaign) return false;
-    if (link.utm_source && row.source !== link.utm_source) return false;
-    return Boolean(link.utm_campaign || link.utm_source);
-  });
-  return match.reduce((sum, row) => sum + row.visitors, 0);
-}
+const form = reactive({ label: '', base_url: '', utm_source: '', utm_medium: '', utm_campaign: '', utm_content: '', utm_term: '' });
 
 async function load() {
   error.value = '';
   try {
     const [traffic, saved] = await Promise.all([
-      api<{ data: Row[] }>(`/api/v1/sites/${route.params.siteId}/sources?level=campaign&${qs.value}`),
-      api<{ data: Link[] }>(`/api/v1/sites/${route.params.siteId}/utm-links`),
+      api<{ data: Row[] }>(`/api/v1/sites/${route.params.siteId}/utm-args?${qs.value}`),
+      api<{ data: Link[] }>(`/api/v1/sites/${route.params.siteId}/utm-links?${qs.value}`),
     ]);
-    rows.value = (traffic.data || []).filter((row) => row.source || row.medium || row.campaign);
+    rows.value = traffic.data || [];
     links.value = saved.data || [];
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load UTM data';
