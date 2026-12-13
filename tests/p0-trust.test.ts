@@ -162,6 +162,13 @@ describe('WS-09 login hardening', () => {
     expect((await login('victim@example.com', '192.0.2.200')).status).toBe(429);
   });
 
+  it('throttles one address spraying many emails', async () => {
+    for (let i = 0; i < 5; i++) {
+      await login(`spray${i}@example.com`, '198.51.100.123');
+    }
+    expect((await login('spray9@example.com', '198.51.100.123')).status).toBe(429);
+  });
+
   it('answers 400 for a malformed body', async () => {
     expect((await login('', '198.51.100.77', '{not json')).status).toBe(400);
   });

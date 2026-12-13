@@ -9,6 +9,13 @@ import { base64UrlEncode, sha256 } from '../lib/utils';
 export const AUTH_FAIL_LIMIT = 5;
 const WINDOW_SEC = 60;
 
+/**
+ * Each failure bumps two counters, and a request is refused when either is full:
+ *  - the address counter caps one address trying many accounts (password spraying);
+ *  - the account counter has no address in it, so it caps one account (or the claim form,
+ *    keyed 'claim') however many addresses the guesses come from.
+ * A global lockout beyond that would let anyone lock the owner out, so there is none.
+ */
 async function keysFor(ip: string, account: string, nowSec: number): Promise<string[]> {
   const window = Math.floor(nowSec / WINDOW_SEC);
   const ipKey = base64UrlEncode(await sha256(`ip|${ip}`)).slice(0, 22);
