@@ -1,6 +1,6 @@
 # Wispstat MCP
 
-Thin stdio MCP for HeyEddi Wispstat. Agents query your Worker over the existing **read API key** — no Slack digest.
+Thin stdio MCP for HeyEddi Wispstat. Agents query your Worker over the existing **read API key** - no Slack digest.
 
 ## Setup
 
