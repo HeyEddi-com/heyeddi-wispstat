@@ -117,6 +117,21 @@
       </div>
     </section>
 
+    <section class="card attention">
+      <h2>Pages readers leave early</h2>
+      <p class="hint">Busy pages where fewer than 1 in 5 views scroll halfway. Counts closed days only, so today is left out.</p>
+      <ul v-if="attention.length" class="mover-list">
+        <li v-for="page in attention" :key="page.path">
+          <span class="name">{{ page.path }}</span>
+          <span class="change">
+            {{ Math.round(page.reach_50 * 100) }}% reach 50% <small>of {{ page.views.toLocaleString() }} views</small>
+            <router-link :to="heatLink(page.path)">Heatmap</router-link>
+          </span>
+        </li>
+      </ul>
+      <p v-else class="empty">No page stands out. Short pages and pages with few views are skipped.</p>
+    </section>
+
     <section class="card landing">
       <h2>Landing pages</h2>
       <p v-if="landing && !landing.enabled" class="empty">
@@ -173,7 +188,7 @@ import Breakdown from './BreakdownList.vue';
 
 const route = useRoute();
 const siteId = computed(() => String(route.params.siteId));
-const { qs, linkTo } = useRange();
+const { qs, linkTo, from: rangeFrom, to: rangeTo } = useRange();
 const summary = ref<{
   visitors: number;
   pv: number;
@@ -192,6 +207,7 @@ const sourceRows = ref<Array<{ channel: string; visitors: number }>>([]);
 const error = ref('');
 interface MoverRow { k: string; change: number; pct: number | null }
 const movers = ref<Array<{ dim: string; gains: MoverRow[]; losses: MoverRow[] }>>([]);
+const attention = ref<Array<{ path: string; views: number; reach_50: number }>>([]);
 const landing = ref<{
   enabled: boolean;
   pages: Array<{ path: string; sessions: number; bounce_rate: number; avg_duration_s: number | null; pages_per_session: number; attention: boolean }>;
@@ -213,6 +229,10 @@ function dayLabel(day: string) {
 
 function money(value: number, currency?: string | null) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD' }).format(value || 0);
+}
+
+function heatLink(path: string) {
+  return { path: `/sites/${siteId.value}/heatmaps`, query: { from: rangeFrom.value, to: rangeTo.value, path } };
 }
 
 function moverTitle(dim: string) {
@@ -240,13 +260,15 @@ function fmtDelta(n: number | null) {
 async function load() {
   const id = route.params.siteId;
   try {
-    const [sum, times, sources, moved, land] = await Promise.all([
+    const [sum, times, sources, moved, land, attn] = await Promise.all([
       api<{ data: typeof summary.value }>(`/api/v1/sites/${id}/summary?${qs.value}`),
       api<{ data: Array<{ t: string; value: number }> }>(`/api/v1/sites/${id}/timeseries?metric=${metric.value}&grain=day&${qs.value}`),
       api<{ data: Array<{ channel: string; visitors: number }> }>(`/api/v1/sites/${id}/sources?level=channel&${qs.value}`),
       api<{ data: typeof movers.value }>(`/api/v1/sites/${id}/movers?${qs.value}`),
       api<{ data: NonNullable<typeof landing.value> }>(`/api/v1/sites/${id}/landing?${qs.value}`),
+      api<{ data: { pages: typeof attention.value } }>(`/api/v1/sites/${id}/attention?${qs.value}`),
     ]);
+    attention.value = attn.data.pages;
     movers.value = moved.data;
     landing.value = land.data;
     summary.value = sum.data;
@@ -328,7 +350,7 @@ watch([qs, metric], load);
 .empty { color: var(--app-text-muted); }
 
 .table-wrap { overflow-x: auto; }
-.movers h2, .landing h2 { margin-top: 0; }
+.movers h2, .attention h2, .landing h2 { margin-top: 0; }
 .movers h3, .landing h3 {
   margin: 1rem 0 0.4rem;
   font-size: 0.85rem;

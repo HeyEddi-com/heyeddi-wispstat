@@ -38,6 +38,7 @@ import {
 import { hostMatchesAnyDomain, resolveSiteDomain } from '../lib/domains';
 import { listVisits, parseVisitFilters, visitSpan, visitTimeline } from './visits';
 import { landing, movers } from './movers';
+import { scrollAttention } from './attention';
 import { heatmapForRange, parseHeatQuery } from './heatmap';
 import { deleteFunnel, funnelReport, fxTable, listFunnels, retentionReport, saveFunnel } from './insights';
 import { properties, utmArgs, utmLinksWithTraffic } from './utm';
@@ -317,6 +318,14 @@ export function registerApi(app: App): void {
     const range = rangeFor(c.req.raw, opened.site);
     if (range instanceof Response) return range;
     return json(c.req.raw, opened.principal, envelope(opened.site, range, await landing(c.env, opened.site, range), null, 60), 200, 60);
+  });
+
+  app.get('/api/v1/sites/:site/attention', async (c) => {
+    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
+    if (opened instanceof Response) return opened;
+    const range = rangeFor(c.req.raw, opened.site);
+    if (range instanceof Response) return range;
+    return json(c.req.raw, opened.principal, envelope(opened.site, range, await scrollAttention(c.env, opened.site, range), null, 60), 200, 60);
   });
 
   app.get('/api/v1/sites/:site/timeseries', async (c) => {

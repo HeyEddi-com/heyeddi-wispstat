@@ -120,3 +120,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Heatmaps show a plain grid until WS-13 (self-hosted full-page screenshots) is built. WS-13 needs Browser Rendering limits and an R2 bucket decided first. Old scroll.100 events from short pages stay in history and can push the 100 percent bar high.
 
+### 2026-12-14: Attention signals read closed days only
+
+**Type:** decision
+
+**Context:** WS-20 flags busy pages where few readers scroll halfway. Raw partitions hold about 3 days and scroll events are rolled up at day close.
+
+**Decision:** GET /attention reads scroll_daily and stats_daily in two queries. A page is flagged at 50 or more views, 20 or more 25 percent scroll events (so it is long enough to scroll), and under 20 percent of views reaching 50 percent. Today and unclosed days are not counted.
+
+**Consequences:** A new site shows nothing until its first day closes. Short pages are never flagged because they send no scroll events. The thresholds are constants in src/api/attention.ts.
+
