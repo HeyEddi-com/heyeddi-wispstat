@@ -101,6 +101,17 @@ Verify after deploy:
 WISPSTAT_BASE_URL=https://YOUR_WORKER WISPSTAT_API_KEY=wsk_… npm run smoke:mcp
 ```
 
+## Service key (another server)
+
+Set `SERVICE_KEY` when another server must create sites or read the overview without a login.
+
+```bash
+openssl rand -hex 32          # make the value
+wrangler secret put SERVICE_KEY   # paste it
+```
+
+The server sends `x-ws-service: <value>` and, on writes, `x-ws-csrf: 1`. The key has full owner access to every site. Rotate it by setting a new value with `wrangler secret put SERVICE_KEY` and updating the calling server; the old value stops working at once. Remove it with `wrangler secret delete SERVICE_KEY`. With the secret unset, the header is refused. Details: README, "Service key".
+
 ## Security
 
 Visitors: no cookies by default; daily hashes; domain root + subdomains.  

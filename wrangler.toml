@@ -69,3 +69,4 @@ DEFAULT_TZ = "UTC"
 # SLACK_WEBHOOK_URL - optional weekly digest
 # FIREBASE_PROJECT_ID - optional; invite the email first
 # ACCESS_TEAM_DOMAIN + ACCESS_AUD - optional Cloudflare Access
+# SERVICE_KEY - optional; owner access for a server via x-ws-service (>= 32 chars)

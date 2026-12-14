@@ -47,7 +47,7 @@ type App = Hono<{ Bindings: Env }>;
 function json(request: Request, principal: Principal, body: unknown, status = 200, _ttl?: number): Response {
   // Never cache authenticated JSON — browser private max-age made logout look like a no-op on refresh.
   const headers: Record<string, string> = {
-    Vary: 'Origin, Cookie, Authorization, X-WS-Key',
+    Vary: 'Origin, Cookie, Authorization, X-WS-Key, X-WS-Service',
     'Cache-Control': 'private, no-store',
   };
   const origin = request.headers.get('origin');
