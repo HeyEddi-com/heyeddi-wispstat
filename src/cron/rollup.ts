@@ -300,15 +300,21 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
       `).bind(site.sid, day, row.event, row.key, row.value, row.visitors, row.value_x100));
     }
 
+    // The busiest paths are chosen in SQL, so at most HEAT_PATHS_PER_DAY paths (and a bounded
+    // number of cells each) are ever read, however many paths the site has.
     const heatRows = await env.INGEST.prepare(`
       SELECT path, name, COUNT(*) AS clicks
       FROM ${ev}
       WHERE sid = ? AND k IN (1, 2) AND name LIKE 'hm.%'
+        AND path IN (
+          SELECT path FROM ${ev}
+          WHERE sid = ? AND k IN (1, 2) AND name LIKE 'hm.%'
+          GROUP BY path ORDER BY COUNT(*) DESC, path LIMIT ${HEAT_PATHS_PER_DAY}
+        )
       GROUP BY path, name
-    `).bind(site.sid).all<{ path: string; name: string; clicks: number }>();
+    `).bind(site.sid, site.sid).all<{ path: string; name: string; clicks: number }>();
     // Page-relative cells per device. Old names without a letter are stored as device '' (legacy).
     const heat = new Map<string, { path: string; device: string; gx: number; gy: number; clicks: number }>();
-    const pathTotals = new Map<string, number>();
     for (const row of heatRows.results) {
       const cell = parseHeatName(row.name);
       if (!cell) continue;
@@ -316,12 +322,8 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
       const entry = heat.get(key) || { path: row.path, device: cell.device, gx: cell.gx, gy: cell.gy, clicks: 0 };
       entry.clicks += row.clicks || 0;
       heat.set(key, entry);
-      pathTotals.set(row.path, (pathTotals.get(row.path) || 0) + (row.clicks || 0));
     }
-    // Keep the busiest paths only, so a site with thousands of paths cannot fill the rollup.
-    const keep = new Set([...pathTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, HEAT_PATHS_PER_DAY).map(([path]) => path));
     for (const cell of heat.values()) {
-      if (!keep.has(cell.path)) continue;
       statements.push(env.CORE.prepare(`
         INSERT INTO heat_daily (sid, day, path, device, gx, gy, clicks)
         VALUES (?, ?, ?, ?, ?, ?, ?)
