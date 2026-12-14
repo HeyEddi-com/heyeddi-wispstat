@@ -85,6 +85,13 @@ describe('WS-11, 12, 14 heatmap by device, over a range, with a denominator', ()
     expect(body.devices).toEqual({ desktop: 8, mobile: 2, tablet: 1 });
   });
 
+  it('serves a full 31-day range with the same totals, and refuses 32', async () => {
+    const body = await get(`from=2026-06-11&to=${D2}&path=/`);
+    expect(body.cells.find((c) => c.gx === 3 && c.gy === 4)?.clicks).toBe(10);
+    const tooLong = await call(`/api/v1/sites/${siteId}/heatmap?from=2026-06-10&to=${D2}`, { headers: { cookie } });
+    expect(tooLong.status).toBe(400);
+  });
+
   it('filters by device', async () => {
     const body = await get(`from=${D1}&to=${D2}&path=/&device=mobile`);
     expect(body.cells).toEqual([{ gx: 3, gy: 4, clicks: 2 }]);

@@ -98,23 +98,25 @@ async function rawDay(env: Env, site: Site, day: string, path: string | undefine
   return out;
 }
 
-async function rolledDay(env: Env, site: Site, day: string, path: string | undefined): Promise<DayData> {
+/** All rolled-up days in the range, in three queries however long the range is. Raw days are skipped. */
+async function rolledDays(env: Env, site: Site, range: { from: string; to: string }, skip: Set<string>, path: string | undefined): Promise<DayData> {
   const p = path ?? null;
   const [heat, scroll, views] = await Promise.all([
     env.CORE.prepare(`
-      SELECT path, device, gx, gy, clicks FROM heat_daily
-      WHERE sid = ? AND day = ? AND (? IS NULL OR path = ?)
-    `).bind(site.sid, day, p, p).all<{ path: string; device: HeatDevice | ''; gx: number; gy: number; clicks: number }>(),
+      SELECT day, path, device, gx, gy, clicks FROM heat_daily
+      WHERE sid = ? AND day >= ? AND day <= ? AND (? IS NULL OR path = ?)
+    `).bind(site.sid, range.from, range.to, p, p).all<{ day: string; path: string; device: HeatDevice | ''; gx: number; gy: number; clicks: number }>(),
     env.CORE.prepare(`
-      SELECT path, depth, events FROM scroll_daily
-      WHERE sid = ? AND day = ? AND (? IS NULL OR path = ?)
-    `).bind(site.sid, day, p, p).all<{ path: string; depth: number; events: number }>(),
+      SELECT day, path, depth, events FROM scroll_daily
+      WHERE sid = ? AND day >= ? AND day <= ? AND (? IS NULL OR path = ?)
+    `).bind(site.sid, range.from, range.to, p, p).all<{ day: string; path: string; depth: number; events: number }>(),
     env.CORE.prepare(`
-      SELECT k AS path, pv FROM stats_daily
-      WHERE sid = ? AND day = ? AND dim = 'path' AND (? IS NULL OR k = ?)
-    `).bind(site.sid, day, p, p).all<{ path: string; pv: number }>(),
+      SELECT day, k AS path, pv FROM stats_daily
+      WHERE sid = ? AND day >= ? AND day <= ? AND dim = 'path' AND (? IS NULL OR k = ?)
+    `).bind(site.sid, range.from, range.to, p, p).all<{ day: string; path: string; pv: number }>(),
   ]);
-  return { cells: heat.results, scrolls: scroll.results, pageviews: views.results, raw: false, truncated: false };
+  const keep = <T extends { day: string }>(rows: T[]) => rows.filter((row) => !skip.has(row.day));
+  return { cells: keep(heat.results), scrolls: keep(scroll.results), pageviews: keep(views.results), raw: false, truncated: false };
 }
 
 export async function heatmapForRange(
@@ -125,11 +127,17 @@ export async function heatmapForRange(
   device: HeatDevice | 'all' = 'all'
 ) {
   const live = new Set(await listEventPartitions(env.INGEST));
-  const dayList: string[] = [];
-  for (let day = range.from; day <= range.to; day = shiftDate(day, 1)) dayList.push(day);
-  const days = await Promise.all(
-    dayList.map((day) => (live.has(suffixFromDay(day)) ? rawDay(env, site, day, pathFilter) : rolledDay(env, site, day, pathFilter)))
-  );
+  // Raw partitions exist for only a few recent days, so they are read one by one. Every other
+  // day comes from the rollups in three queries for the whole range. That keeps a 31-day request
+  // to about ten D1 queries, well under the per-request limit on the free plan.
+  const rawList: string[] = [];
+  let hasRolled = false;
+  for (let day = range.from; day <= range.to; day = shiftDate(day, 1)) {
+    if (live.has(suffixFromDay(day))) rawList.push(day);
+    else hasRolled = true;
+  }
+  const days: DayData[] = await Promise.all(rawList.map((day) => rawDay(env, site, day, pathFilter)));
+  if (hasRolled) days.push(await rolledDays(env, site, range, new Set(rawList), pathFilter));
 
   // Which path to draw: the filter, or the one with the most heat and scroll events.
   const pathCounts = new Map<string, number>();
