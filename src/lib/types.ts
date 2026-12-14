@@ -14,6 +14,8 @@ export interface Env {
   SETUP_TOKEN: string;
   SESSION_SECRET?: string;
   TOKEN_KEY?: string;
+  /** Server-to-server owner key for the x-ws-service header. Unset = header refused. */
+  SERVICE_KEY?: string;
   
   // Optional
   PUBLIC_BASE_URL?: string;

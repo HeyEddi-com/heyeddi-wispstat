@@ -1,5 +1,5 @@
 /**
- * Session and read-key authorization for /api/v1.
+ * Session, read-key and service-key authorization for /api/v1.
  */
 
 import type { Env, Site } from '../lib/types';
@@ -46,7 +46,18 @@ export function mapSite(row: Site): Site {
   };
 }
 
+/** Shortest SERVICE_KEY the Worker accepts. A shorter or unset secret turns the header off. */
+export const SERVICE_KEY_MIN_LENGTH = 32;
+
+/** User id recorded for requests made with the service key. */
+export const SERVICE_USER_ID = 'service';
+
 export async function requirePrincipal(request: Request, env: Env): Promise<Principal | Response> {
+  const service = request.headers.get('x-ws-service');
+  if (service !== null) {
+    if (!(await serviceKeyMatches(env, service))) return errorResponse('invalid_key', 'Invalid API key', 401);
+    return { kind: 'user', userId: SERVICE_USER_ID, role: 'owner', authTime: Math.floor(Date.now() / 1000) };
+  }
   const presented = request.headers.get('x-ws-key');
   if (presented) {
     const key = await authenticateKey(request, env, presented);
@@ -56,6 +67,16 @@ export async function requirePrincipal(request: Request, env: Env): Promise<Prin
   const user = await authenticate(request, env);
   if (!user) return errorResponse('unauthorized', 'Login required', 401);
   return { kind: 'user', userId: user.userId, role: user.role, authTime: user.authTime };
+}
+
+/**
+ * Server-to-server owner access (x-ws-service). Off unless the SERVICE_KEY secret is set
+ * and at least SERVICE_KEY_MIN_LENGTH characters long. Compares sha256 digests in constant time.
+ */
+async function serviceKeyMatches(env: Env, presented: string): Promise<boolean> {
+  const expected = env.SERVICE_KEY;
+  if (!expected || expected.length < SERVICE_KEY_MIN_LENGTH || !presented) return false;
+  return timingSafeEqual(await sha256(presented), await sha256(expected));
 }
 
 async function authenticateKey(request: Request, env: Env, presented: string): Promise<KeyPrincipal | null> {

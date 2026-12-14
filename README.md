@@ -99,10 +99,36 @@ Optional:
 - `SLACK_WEBHOOK_URL`: Weekly Slack digest (Mondays 15:00 UTC) for sites with the digest turned on
 - `FIREBASE_PROJECT_ID`: Sign in with Firebase (invite the email first)
 - `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`: Sign in through Cloudflare Access
+- `SERVICE_KEY`: Owner access for another server through the `x-ws-service` header (see below)
 
 ### MCP (agent access)
 
 Thin stdio MCP in `mcp/` that uses a site **read API key**. See `mcp/README.md`.
+
+### Service key (server-to-server API)
+
+A login session is the only other way to create sites or read `/api/v1/overview`. A server that needs those calls (for example a platform that adds a site for each website it hosts) uses the service key.
+
+1. Make a value: `openssl rand -hex 32`
+2. Set it on the Worker: `wrangler secret put SERVICE_KEY` and paste the value.
+3. The server sends `x-ws-service: <value>` on every `/api/v1` request. On `POST`, `PATCH`, `PUT` and `DELETE` it also sends `x-ws-csrf: 1`.
+
+The service key has full owner access to every site on the instance. Keep it on the server only.
+
+- The header is refused (`401 invalid_key`) when `SERVICE_KEY` is unset or shorter than 32 characters.
+- A wrong value gets `401 invalid_key`.
+- The value is compared as a SHA-256 digest in constant time.
+- To rotate, run `wrangler secret put SERVICE_KEY` with a new value, then update the calling server. The old value stops working as soon as the secret changes.
+- To turn it off, run `wrangler secret delete SERVICE_KEY`.
+
+Example:
+
+```bash
+curl -X POST https://your-instance/api/v1/sites \
+  -H "x-ws-service: $WISPSTAT_SERVICE_KEY" -H "x-ws-csrf: 1" -H "content-type: application/json" \
+  -d '{"name":"Example","domain":"example.com","tz":"UTC"}'
+# 201 {"site_id":"s_...","snippet":"<script defer src=\".../ws.js\" data-site=\"s_...\"></script>"}
+```
 
 ## Tracker API
 
