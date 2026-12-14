@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applySchema } from './schema';
 import { generateToken, sha256 } from '../src/lib/utils';
 import { localDayEndSec } from '../src/lib/dates';
@@ -146,6 +146,16 @@ describe('WS-09 login hardening', () => {
   beforeAll(async () => {
     await applySchema();
     await ensureOwnerSession();
+  });
+
+  // The throttle uses a fixed one-minute window. Pin the clock to 5 seconds into a window so a
+  // minute rollover in the middle of a test cannot split the failures into two buckets.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Math.floor(Date.now() / 60000) * 60000 + 5000);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('answers 429 once five attempts failed within a minute', async () => {
