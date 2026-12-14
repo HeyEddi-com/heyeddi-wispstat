@@ -125,10 +125,11 @@ export async function heatmapForRange(
   device: HeatDevice | 'all' = 'all'
 ) {
   const live = new Set(await listEventPartitions(env.INGEST));
-  const days: DayData[] = [];
-  for (let day = range.from; day <= range.to; day = shiftDate(day, 1)) {
-    days.push(live.has(suffixFromDay(day)) ? await rawDay(env, site, day, pathFilter) : await rolledDay(env, site, day, pathFilter));
-  }
+  const dayList: string[] = [];
+  for (let day = range.from; day <= range.to; day = shiftDate(day, 1)) dayList.push(day);
+  const days = await Promise.all(
+    dayList.map((day) => (live.has(suffixFromDay(day)) ? rawDay(env, site, day, pathFilter) : rolledDay(env, site, day, pathFilter)))
+  );
 
   // Which path to draw: the filter, or the one with the most heat and scroll events.
   const pathCounts = new Map<string, number>();
