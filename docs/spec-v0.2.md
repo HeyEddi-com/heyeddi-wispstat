@@ -57,7 +57,7 @@ Inspired by (MIT) [hayaran/Edgemetry](https://github.com/hayaran/Edgemetry). Fro
 | **Language (`lang`)** | **Base language only** (`es`, `en`, `pt`…): first tag of `navigator.language` (client) with fallback to first tag of `Accept-Language` (server); lowercased, truncated to base subtag, validated `^[a-z]{2,3}$`, else `''`. **Never the full language list, never region.** |
 | Timestamps | Server time only. |
 | Custom events | Name (≤64, `[a-z0-9_:.-]`) + optional numeric `value` (§5). No other properties in v1.0. |
-| **Never collected** | Screen/viewport size, client timezone/offset, installed fonts, plugins, canvas/WebGL/audio, hardware concurrency/memory, battery, connection type, full `navigator.languages`, cookies/localStorage/sessionStorage/IndexedDB (in default mode), client-side IDs, Firebase Analytics, third-party calls, raw IP/UA, emails/user IDs, query strings. Enforced by a test that greps `ws.js` for these APIs (§12.7). |
+| **Never collected** | Screen/viewport size (heatmap clicks carry only a mobile, tablet or desktop class), client timezone/offset, installed fonts, plugins, canvas/WebGL/audio, hardware concurrency/memory, battery, connection type, full `navigator.languages`, cookies/localStorage/sessionStorage/IndexedDB (in default mode), client-side IDs, Firebase Analytics, third-party calls, raw IP/UA, emails/user IDs, query strings. Enforced by a test that greps `ws.js` for these APIs (§12.7). |
 
 Mitigation for combined entropy (country+device+lang+browser): rollups store **one dimension at a time** (except the source tuple), never cross-tabs; per-visitor rows live ~3 days in INGEST then are dropped.
 

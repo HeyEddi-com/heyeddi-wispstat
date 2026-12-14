@@ -3,6 +3,7 @@
  * Aggregation runs in INGEST. Results are written to CORE.
  */
 
+import { HEAT_PATHS_PER_DAY, parseHeatName } from '../api/heatmap';
 import { propRowsForDay, utmArgRowsForDay } from './utm';
 import type { Env } from '../lib/types';
 import { shiftDate } from '../lib/dates';
@@ -305,15 +306,26 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
       WHERE sid = ? AND k IN (1, 2) AND name LIKE 'hm.%'
       GROUP BY path, name
     `).bind(site.sid).all<{ path: string; name: string; clicks: number }>();
+    // Page-relative cells per device. Old names without a letter are stored as device '' (legacy).
+    const heat = new Map<string, { path: string; device: string; gx: number; gy: number; clicks: number }>();
+    const pathTotals = new Map<string, number>();
     for (const row of heatRows.results) {
-      const parts = row.name.split('.');
-      const gx = Number(parts[1]);
-      const gy = Number(parts[2]);
-      if (!Number.isInteger(gx) || !Number.isInteger(gy) || gx < 0 || gy < 0 || gx > 11 || gy > 11) continue;
+      const cell = parseHeatName(row.name);
+      if (!cell) continue;
+      const key = `${row.path}\t${cell.device}\t${cell.gx}\t${cell.gy}`;
+      const entry = heat.get(key) || { path: row.path, device: cell.device, gx: cell.gx, gy: cell.gy, clicks: 0 };
+      entry.clicks += row.clicks || 0;
+      heat.set(key, entry);
+      pathTotals.set(row.path, (pathTotals.get(row.path) || 0) + (row.clicks || 0));
+    }
+    // Keep the busiest paths only, so a site with thousands of paths cannot fill the rollup.
+    const keep = new Set([...pathTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, HEAT_PATHS_PER_DAY).map(([path]) => path));
+    for (const cell of heat.values()) {
+      if (!keep.has(cell.path)) continue;
       statements.push(env.CORE.prepare(`
-        INSERT INTO heat_daily (sid, day, path, gx, gy, clicks)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `).bind(site.sid, day, row.path, gx, gy, row.clicks || 0));
+        INSERT INTO heat_daily (sid, day, path, device, gx, gy, clicks)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).bind(site.sid, day, cell.path, cell.device, cell.gx, cell.gy, cell.clicks));
     }
 
     const scrollRows = await env.INGEST.prepare(`

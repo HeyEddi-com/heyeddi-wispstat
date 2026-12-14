@@ -109,9 +109,9 @@ describe('product surface', () => {
 
   it('records heat/scroll/form autos and serves heatmap + visits APIs', async () => {
     const events = [
-      { n: 'hm.2.3', p: '/pricing' },
-      { n: 'hm.2.3', p: '/pricing' },
-      { n: 'hm.5.5', p: '/pricing' },
+      { n: 'hm.2.3.d', p: '/pricing' },
+      { n: 'hm.2.3.d', p: '/pricing' },
+      { n: 'hm.5.5.d', p: '/pricing' },
       { n: 'scroll.50', p: '/pricing' },
       { n: 'form_submit', p: '/pricing' },
       { n: 'outbound:example.com', p: '/pricing' },

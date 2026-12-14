@@ -38,7 +38,7 @@ import {
 import { hostMatchesAnyDomain, resolveSiteDomain } from '../lib/domains';
 import { listVisits, parseVisitFilters, visitSpan, visitTimeline } from './visits';
 import { landing, movers } from './movers';
-import { heatmapForDay, parseHeatQuery } from './heatmap';
+import { heatmapForRange, parseHeatQuery } from './heatmap';
 import { deleteFunnel, funnelReport, fxTable, listFunnels, retentionReport, saveFunnel } from './insights';
 import { properties, utmArgs, utmLinksWithTraffic } from './utm';
 
@@ -616,7 +616,7 @@ export function registerApi(app: App): void {
     if (opened instanceof Response) return opened;
     const query = parseHeatQuery(new URL(c.req.url), opened.site);
     if (query instanceof Response) return query;
-    const body = await heatmapForDay(c.env, opened.site, query.day, query.path);
+    const body = await heatmapForRange(c.env, opened.site, query, query.path, query.device);
     return json(c.req.raw, opened.principal, body, 200, 30);
   });
 
