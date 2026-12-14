@@ -182,7 +182,7 @@ wispstat('event', 'purchase', { value: 49.90 });
 ### What is **never** collected
 
 - Cookies, localStorage, sessionStorage, IndexedDB
-- Canvas, fonts, screen size, viewport, timezone, hardware info
+- Canvas, fonts, screen size, viewport, timezone, hardware info (heatmaps send only a three-way device class: mobile, tablet or desktop)
 - Full language list, installed plugins, battery, connection type
 - Client-side IDs, Firebase Analytics
 - Third-party requests

@@ -152,14 +152,17 @@
     if (ev.button !== 0) return;
     const now = Date.now();
     if (now - lastHeatAt < HEAT_GAP_MS) return;
-    const w = window.innerWidth || 1;
-    const h = window.innerHeight || 1;
-    // Viewport-relative grid only — never store raw coordinates or screen size.
-    const gx = Math.min(HEAT_GRID - 1, Math.max(0, Math.floor((ev.clientX / w) * HEAT_GRID)));
-    const gy = Math.min(HEAT_GRID - 1, Math.max(0, Math.floor((ev.clientY / h) * HEAT_GRID)));
+    const doc = document.documentElement;
+    const w = Math.max(doc.scrollWidth, window.innerWidth) || 1;
+    const h = Math.max(doc.scrollHeight, window.innerHeight) || 1;
+    // Page-relative cell (12x12) and a device class. Never raw coordinates or screen size.
+    const gx = Math.min(HEAT_GRID - 1, Math.max(0, Math.floor((ev.pageX / w) * HEAT_GRID)));
+    const gy = Math.min(HEAT_GRID - 1, Math.max(0, Math.floor((ev.pageY / h) * HEAT_GRID)));
+    const vw = window.innerWidth || 0;
+    const device = vw < 768 ? 'm' : vw < 1024 ? 't' : 'd';
     lastHeatAt = now;
     heatCount += 1;
-    track('ev', `hm.${gx}.${gy}`);
+    track('ev', `hm.${gx}.${gy}.${device}`);
   }
 
   function onClick(ev: MouseEvent) {
@@ -201,13 +204,8 @@
     if (!heatmapOn) return;
     const doc = document.documentElement;
     const total = doc.scrollHeight - window.innerHeight;
-    if (total <= 0) {
-      if (!scrollFired.has(100)) {
-        scrollFired.add(100);
-        track('ev', 'scroll.100');
-      }
-      return;
-    }
+    // A page that fits in the window has no scrolling to measure, so it fires nothing.
+    if (total <= 0) return;
     const pct = Math.round((window.scrollY / total) * 100);
     for (const mark of [25, 50, 75, 100]) {
       if (pct >= mark && !scrollFired.has(mark)) {

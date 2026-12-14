@@ -158,15 +158,18 @@ server.tool(
 
 server.tool(
   'wispstat_heatmap',
-  'Aggregate viewport-grid click heat + scroll depth for a day/path (no replay).',
+  'Aggregate whole-page click heat by device + scroll depth as a share of pageviews, for a date range and path (no replay).',
   {
     site_id: z.string().optional(),
-    day: z.string().optional().describe('YYYY-MM-DD'),
+    day: z.string().optional().describe('One day, YYYY-MM-DD. Same as from = to.'),
+    from: z.string().optional().describe('YYYY-MM-DD'),
+    to: z.string().optional().describe('YYYY-MM-DD, at most 31 days after from'),
+    device: z.enum(['all', 'mobile', 'tablet', 'desktop']).optional(),
     path: z.string().optional().describe('Path filter, e.g. /pricing'),
   },
-  async ({ site_id, day, path }) => {
+  async ({ site_id, day, from, to, device, path }) => {
     const site = siteOrDefault(site_id);
-    return textResult(await api(`/api/v1/sites/${site}/heatmap${qs({ day, path })}`));
+    return textResult(await api(`/api/v1/sites/${site}/heatmap${qs({ day, from, to, device, path })}`));
   }
 );
 

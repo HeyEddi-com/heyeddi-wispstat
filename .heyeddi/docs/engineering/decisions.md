@@ -110,3 +110,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Property visitors are summed per day, so a returning visitor counts once per day. Days closed before this release show no properties and no content or term.
 
+### 2026-12-13: Heatmap cells are page-relative, split by device, with no third-party screenshot
+
+**Type:** decision
+
+**Context:** The tracker divided clientY by the window height, so a footer click after scrolling landed near the bottom of the screen, and desktop and mobile shared one grid. The preview loaded a screenshot from a third-party service (WS-11, WS-12, WS-14).
+
+**Decision:** The tracker sends hm.<x>.<y>.<m|t|d> using pageX and pageY over the page size and a width class (under 768, under 1024, else desktop). heat_daily gets a device column. Rows from before it have device '' and are only counted, not drawn. Scroll is reported as a share of pageviews, and a page that fits in the window sends no scroll event. The page screenshot is removed because page-relative cells no longer line up with a top-of-page image.
+
+**Consequences:** Heatmaps show a plain grid until WS-13 (self-hosted full-page screenshots) is built. WS-13 needs Browser Rendering limits and an R2 bucket decided first. Old scroll.100 events from short pages stay in history and can push the 100 percent bar high.
+

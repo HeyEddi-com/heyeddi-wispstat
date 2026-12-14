@@ -5,8 +5,8 @@
         <p class="kicker">Attention map</p>
         <h1>Heatmaps</h1>
         <p class="lede">
-          Aggregate viewport-grid clicks and scroll depth — no screenshots, no session replay.
-          Cells are relative to the visitor’s viewport (12×12).
+          Where visitors click and how far they scroll. No screenshots and no session replay.
+          Each cell is a part of the whole page (12 by 12, top to bottom), counted per device type.
         </p>
       </div>
     </div>
@@ -14,7 +14,17 @@
     <p v-if="error" class="error">{{ error }}</p>
 
     <form class="card filters" @submit.prevent="reload">
-      <label>Day <input v-model="day" type="date" required /></label>
+      <label>From <input v-model="from" type="date" required /></label>
+      <label>To <input v-model="to" type="date" required /></label>
+      <label>
+        Device
+        <select v-model="device">
+          <option value="all">All devices</option>
+          <option value="desktop">Desktop</option>
+          <option value="tablet">Tablet</option>
+          <option value="mobile">Mobile</option>
+        </select>
+      </label>
       <label>
         Path
         <select v-model="path">
@@ -28,7 +38,6 @@
         <span aria-hidden="true">Apply</span>
         <div class="apply-row">
           <button type="submit">Apply</button>
-          <button type="button" class="ghost" @click="refresh">Refresh page</button>
         </div>
       </div>
     </form>
@@ -36,11 +45,12 @@
     <div class="layout">
       <section class="card map-card">
         <div class="map-head">
-          <h2>{{ data?.path || '—' }}</h2>
-          <span class="muted">{{ data?.source === 'raw' ? 'Live raw day' : 'Rolled up' }} · max {{ data?.max_clicks || 0 }}</span>
+          <h2>{{ data?.path || '-' }}</h2>
+          <span class="muted">{{ clickTotal.toLocaleString() }} clicks · busiest cell {{ data?.max_clicks || 0 }}</span>
         </div>
         <div class="stage">
-          <img v-if="shot" :src="shot" :alt="`Screenshot of ${pageUrl}`" @error="shotFailed = true" />
+          <span class="edge top">Top of page</span>
+          <span class="edge bottom">Bottom of page</span>
           <div
             class="overlay"
             role="img"
@@ -56,17 +66,31 @@
             />
           </div>
         </div>
-        <p v-if="data && !(data.cells || []).length" class="empty">No click heat for this day and path yet.</p>
+        <p v-if="data && !(data.cells || []).length" class="empty">No click heat for this range, device and path yet.</p>
+        <p v-if="data?.legacy_clicks" class="note">
+          {{ data.legacy_clicks.toLocaleString() }} clicks from before this change are not drawn. They were measured against the screen, not the page, and cannot be converted.
+        </p>
+        <p v-if="data?.truncated" class="note">This range has more data than one request returns. Narrow the dates.</p>
       </section>
 
       <aside class="side">
         <section class="card">
           <h2>Scroll depth</h2>
+          <p class="muted">Share of {{ (data?.pageviews || 0).toLocaleString() }} pageviews that reached each depth. Pages that fit in the window are not counted as scrolled.</p>
           <ul class="scrolls">
             <li v-for="row in data?.scroll_depth || []" :key="row.depth">
               <span>{{ row.depth }}%</span>
-              <div class="bar"><i :style="{ width: scrollPct(row.events) }" /></div>
-              <span class="mono">{{ row.events }}</span>
+              <div class="bar"><i :style="{ width: `${Math.min(100, row.pct * 100)}%` }" /></div>
+              <span class="mono">{{ Math.min(100, Math.round(row.pct * 100)) }}%</span>
+            </li>
+          </ul>
+        </section>
+        <section class="card">
+          <h2>Clicks by device</h2>
+          <ul class="paths">
+            <li v-for="name in ['desktop', 'tablet', 'mobile']" :key="name">
+              <span>{{ name }}</span>
+              <span class="muted">{{ (data?.devices?.[name] || 0).toLocaleString() }}</span>
             </li>
           </ul>
         </section>
@@ -83,8 +107,8 @@
         <section class="card metrics">
           <h2>How to read this</h2>
           <ul class="plain">
-            <li>Brighter cells = more primary clicks in that viewport region.</li>
-            <li>Not a pixel-perfect overlay of your CSS — intentional privacy tradeoff.</li>
+            <li>Brighter cells are parts of the page with more primary clicks.</li>
+            <li>The grid is coarse on purpose. It is not a pixel-exact overlay.</li>
             <li>Disable with <code>data-heatmap="false"</code> on the snippet.</li>
           </ul>
         </section>
@@ -100,36 +124,34 @@ import { ApiError, api } from '../../lib/api';
 import { useRange } from '../../lib/range';
 
 interface HeatBody {
-  day: string;
+  from: string;
+  to: string;
   host?: string;
+  device: string;
+  truncated: boolean;
+  legacy_clicks: number;
+  pageviews: number;
+  devices: Record<string, number>;
   path: string;
   grid_size: number;
-  source: 'raw' | 'rollup';
+  source: 'raw' | 'rollup' | 'mixed';
   max_clicks: number;
   cells: Array<{ gx: number; gy: number; clicks: number }>;
-  scroll_depth: Array<{ depth: number; events: number }>;
+  scroll_depth: Array<{ depth: number; events: number; pct: number }>;
   paths: Array<{ path: string; events: number }>;
 }
 
 const route = useRoute();
-const { to } = useRange();
-const day = ref(to.value);
+const range = useRange();
+const from = ref(range.from.value);
+const to = ref(range.to.value);
+const device = ref('all');
 const path = ref('');
 const data = ref<HeatBody | null>(null);
 const error = ref('');
-const shotStamp = ref(Date.now());
-const shotFailed = ref(false);
 const gridSize = computed(() => data.value?.grid_size || 12);
 const paths = computed(() => data.value?.paths || []);
-const pageUrl = computed(() => {
-  const host = data.value?.host;
-  if (!host) return '';
-  return `https://${host}${data.value?.path || '/'}`;
-});
-const shot = computed(() => {
-  if (!pageUrl.value || shotFailed.value) return '';
-  return `https://s.wordpress.com/mshots/v1/${encodeURIComponent(pageUrl.value)}?w=1000&r=${shotStamp.value}`;
-});
+const clickTotal = computed(() => (data.value?.cells || []).reduce((sum, cell) => sum + cell.clicks, 0));
 
 const matrix = computed(() => {
   const size = gridSize.value;
@@ -143,26 +165,15 @@ const matrix = computed(() => {
   return out;
 });
 
-function scrollPct(events: number) {
-  const max = Math.max(1, ...(data.value?.scroll_depth || []).map((r) => r.events));
-  return `${Math.min(100, (events / max) * 100)}%`;
-}
-
 function pickPath(next: string) {
   path.value = next;
-  reload();
-}
-
-function refresh() {
-  shotFailed.value = false;
-  shotStamp.value = Date.now();
   reload();
 }
 
 async function reload() {
   error.value = '';
   try {
-    const params = new URLSearchParams({ day: day.value });
+    const params = new URLSearchParams({ from: from.value, to: to.value, device: device.value });
     if (path.value) params.set('path', path.value);
     data.value = await api<HeatBody>(`/api/v1/sites/${route.params.siteId}/heatmap?${params}`);
     if (!path.value && data.value.path) path.value = data.value.path;
@@ -213,18 +224,22 @@ onMounted(reload);
 .map-head h2 { margin: 0; font-size: 1.05rem; word-break: break-all; }
 .stage {
   position: relative;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 3 / 4;
   background: #101010;
   border: 1px solid var(--app-border);
   border-radius: 12px;
   overflow: hidden;
 }
-.stage img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+.edge {
+  position: absolute;
+  left: 0.5rem;
+  z-index: 1;
+  font-size: 0.7rem;
+  color: var(--app-text-muted);
 }
+.edge.top { top: 0.35rem; }
+.edge.bottom { bottom: 0.35rem; }
+.note { color: var(--app-text-muted); font-size: 0.85rem; }
 .overlay {
   position: absolute;
   inset: 0;

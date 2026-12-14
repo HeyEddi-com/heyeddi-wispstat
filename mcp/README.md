@@ -1,6 +1,6 @@
 # Wispstat MCP
 
-Thin stdio MCP for HeyEddi Wispstat. Agents query your Worker over the existing **read API key** — no Slack digest.
+Thin stdio MCP for HeyEddi Wispstat. Agents query your Worker over the existing **read API key** - no Slack digest.
 
 ## Setup
 
@@ -38,6 +38,6 @@ cd mcp && npm install
 | `wispstat_live` | Last ~30 minutes |
 | `wispstat_visits` | Filtered same-day journeys |
 | `wispstat_visit_timeline` | One visitor-hash timeline |
-| `wispstat_heatmap` | Aggregate click grid + scroll depth |
+| `wispstat_heatmap` | Aggregate click grid by device + scroll depth as a share of pageviews |
 
 `site_id` is optional when the key embeds it (`wsk_<siteId>_…`).

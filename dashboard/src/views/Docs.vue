@@ -90,7 +90,7 @@
               <span class="status-pill now">Default</span>
               <div>
                 <strong>Heat + scroll</strong>
-                <p>12×12 viewport click grid + scroll depth. Off with <code>data-heatmap="false"</code>.</p>
+                <p>12×12 whole-page click grid by device type + scroll depth. Off with <code>data-heatmap="false"</code>.</p>
               </div>
             </article>
             <article class="capability-row" role="listitem">
@@ -127,7 +127,7 @@
         <section id="heatmaps" class="section" aria-labelledby="heatmaps-title">
           <h2 id="heatmaps-title">Heatmaps</h2>
           <p class="section-body">
-            Site → Heatmaps: a screenshot of the page with click intensity on top. Refresh page asks for a new shot. Not session replay.
+            Site → Heatmaps: click intensity over the whole page for a date range, split by device type, and how many pageviews reached each scroll depth. No screenshot and no session replay.
           </p>
         </section>
 

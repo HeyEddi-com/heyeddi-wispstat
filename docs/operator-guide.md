@@ -25,8 +25,8 @@ Cookie-free analytics on your Cloudflare Worker. Pageviews and light auto-events
 - **Outbound link clicks** → `outbound:<host>` (disable with `data-auto-events="false"`).
 - **File downloads** (pdf, zip, office, …) → `file_download:<name>` (`data-file-types` to customize).
 - **Form submits** → `form_submit` (path only, **never** field values).
-- **Click heat** → `hm.<x>.<y>` on a 12×12 viewport grid (throttled; no raw coordinates). Disable with `data-heatmap="false"`.
-- **Scroll depth** → `scroll.25` / `50` / `75` / `100`.
+- **Click heat** → `hm.<x>.<y>.<d>` on a 12×12 grid of the whole page, where `<d>` is `m`, `t` or `d` for mobile (under 768 px wide), tablet (under 1024 px) or desktop. Throttled. The tracker sends the class only, never the width or raw coordinates. Disable with `data-heatmap="false"`.
+- **Scroll depth** → `scroll.25` / `50` / `75` / `100`, once per pageview. A page that fits in the window sends none.
 
 ### Attribution (first touch, same local day)
 
@@ -63,11 +63,13 @@ Sessions are approximate: same visitor hash, new session after 30 minutes idle, 
 
 ## Heatmaps
 
-Site → **Heatmaps**. Aggregate attention map for a day + path:
+Site → **Heatmaps**. Aggregate attention map for a date range (up to 31 days), one path and one device type:
 
-- 12×12 viewport-relative click intensity (not a pixel overlay of your CSS)
-- Scroll-depth bars
-- Raw day while partitions exist; after day-close, rolled-up `heat_daily` / `scroll_daily`
+- 12×12 click intensity over the whole page, top to bottom (not a pixel overlay of your CSS)
+- Scroll depth as a share of pageviews that reached 25, 50, 75 and 100 percent
+- Raw day while partitions exist; after day-close, rolled-up `heat_daily` (top 100 paths per day) and `scroll_daily`
+- Clicks recorded before the device split were measured against the screen, so they cannot be drawn. The page shows how many there are.
+- There is no page screenshot. Earlier versions loaded one from a third-party service, which sent your page URLs outside Wispstat.
 
 No session replay.
 
