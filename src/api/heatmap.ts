@@ -146,7 +146,7 @@ export async function heatmapForRange(
   for (const data of days) {
     for (const row of data.cells) {
       if (row.path !== focusPath) continue;
-      if (row.device === '') {
+      if (!row.device) {
         legacy += row.clicks;
         continue;
       }
