@@ -96,7 +96,7 @@ Required (`npm run check:secrets` fails without all three; the setup script gene
 
 Optional:
 - `CF_API_TOKEN`, `CF_ACCOUNT_ID`: Nightly R2 backups
-- `SLACK_WEBHOOK_URL`: Weekly Slack digest (Mondays 15:00 UTC) for sites with the digest turned on
+- `SLACK_WEBHOOK_URL`: Weekly Slack digest (Mondays 15:00 UTC) for sites with the digest turned on and no webhook of their own
 - `FIREBASE_PROJECT_ID`: Sign in with Firebase (invite the email first)
 - `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`: Sign in through Cloudflare Access
 - `SERVICE_KEY`: Owner access for another server through the `x-ws-service` header (see below)

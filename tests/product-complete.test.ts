@@ -24,8 +24,12 @@ describe('currency conversion', () => {
 
 describe('slack digest', () => {
   it('includes totals and no email address', () => {
-    const text = digestText('Example', 12, 40, 'Organic Search (9)');
-    expect(text).toContain('Visitors 12');
+    const text = digestText({
+      siteName: 'Example', from: '2026-05-04', to: '2026-05-10', visitors: 12, pv: 40, visitorsDelta: 0.5, pvDelta: null,
+      conversions: 0, conversionsDelta: null, revenue: 0, currency: 'USD', mover: null, anomaly: null,
+    });
+    expect(text).toContain('Visitors 12 (+50%)');
+    expect(text).toContain('pageviews 40 (no earlier week)');
     expect(text).not.toMatch(/@/);
   });
 });

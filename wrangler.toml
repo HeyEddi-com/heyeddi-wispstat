@@ -66,7 +66,7 @@ DEFAULT_TZ = "UTC"
 # TOKEN_KEY - for visit token encryption (v1.2)
 # CF_API_TOKEN - optional, for R2 backups
 # CF_ACCOUNT_ID - optional, for R2 backups
-# SLACK_WEBHOOK_URL - optional weekly digest
+# SLACK_WEBHOOK_URL - optional weekly digest for sites without their own webhook
 # FIREBASE_PROJECT_ID - optional; invite the email first
 # ACCESS_TEAM_DOMAIN + ACCESS_AUD - optional Cloudflare Access
 # SERVICE_KEY - optional; owner access for a server via x-ws-service (>= 32 chars)

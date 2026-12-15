@@ -38,6 +38,7 @@ import {
 import { hostMatchesAnyDomain, resolveSiteDomain } from '../lib/domains';
 import { listVisits, parseVisitFilters, visitSpan, visitTimeline } from './visits';
 import { landing, movers } from './movers';
+import { anomalies } from './anomaly';
 import { scrollAttention } from './attention';
 import { heatmapForRange, parseHeatQuery } from './heatmap';
 import { deleteFunnel, funnelReport, fxTable, listFunnels, retentionReport, saveFunnel } from './insights';
@@ -97,6 +98,14 @@ function hostOf(value: string): string | null {
   }
 }
 
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function registerApi(app: App): void {
   app.options('/api/v1/*', (c) => {
     const origin = c.req.header('origin') || '';
@@ -143,6 +152,7 @@ export function registerApi(app: App): void {
         honor_dnt: site.honor_dnt,
         ingest_paused: site.ingest_paused,
         digest_enabled: site.digest_enabled,
+        digest_webhook_set: Boolean(site.digest_webhook_set),
         reporting_currency: site.reporting_currency || site.currency,
         sessions_enabled: site.sessions_enabled,
         upgrade_direct: site.upgrade_direct,
@@ -235,6 +245,14 @@ export function registerApi(app: App): void {
       ? body.reporting_currency.toUpperCase()
       : (site.reporting_currency || currency);
     if (!/^[A-Z]{3}$/.test(reporting)) return errorResponse('invalid_currency', 'Invalid reporting currency', 400);
+    let webhook: string | null | undefined;
+    if (typeof body.digest_webhook === 'string') {
+      const value = body.digest_webhook.trim();
+      if (value === '') webhook = null;
+      else if (value.length > 500 || !isHttpsUrl(value)) return errorResponse('invalid_webhook', 'The digest webhook must be an https URL', 400);
+      else webhook = value;
+    }
+    if (webhook !== undefined) await c.env.CORE.prepare('UPDATE sites SET digest_webhook = ? WHERE sid = ?').bind(webhook, site.sid).run();
     await c.env.CORE.prepare(`
       UPDATE sites SET name = ?, slug = ?, domains = ?, tz = ?, currency = ?, reporting_currency = ?,
         honor_dnt = ?, ingest_paused = ?, digest_enabled = ?, sessions_enabled = ?, upgrade_direct = ?, consent_mode = ?
@@ -318,6 +336,14 @@ export function registerApi(app: App): void {
     const range = rangeFor(c.req.raw, opened.site);
     if (range instanceof Response) return range;
     return json(c.req.raw, opened.principal, envelope(opened.site, range, await landing(c.env, opened.site, range), null, 60), 200, 60);
+  });
+
+  app.get('/api/v1/sites/:site/anomalies', async (c) => {
+    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
+    if (opened instanceof Response) return opened;
+    const range = rangeFor(c.req.raw, opened.site);
+    if (range instanceof Response) return range;
+    return json(c.req.raw, opened.principal, envelope(opened.site, range, await anomalies(c.env, opened.site, range), null, 60), 200, 60);
   });
 
   app.get('/api/v1/sites/:site/attention', async (c) => {
