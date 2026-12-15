@@ -117,6 +117,20 @@
       </div>
     </section>
 
+    <section v-if="anomalies.length" class="card anomalies">
+      <h2>Unusual days</h2>
+      <p class="hint">Days more than 30% away from the same weekday over the 4 weeks before.</p>
+      <ul class="mover-list">
+        <li v-for="item in anomalies" :key="item.day" :data-sign="item.direction">
+          <span class="name">
+            {{ dayLabel(item.day) }}: {{ item.visitors.toLocaleString() }} visitors, usually {{ Math.round(item.baseline).toLocaleString() }}
+            <small v-if="item.drivers.length"> Because of {{ item.drivers.map((d) => `${d.referrer} (${d.change > 0 ? '+' : ''}${Math.round(d.change)})`).join(', ') }}</small>
+          </span>
+          <span class="change">{{ item.change > 0 ? '+' : '' }}{{ Math.round(item.change * 100) }}%</span>
+        </li>
+      </ul>
+    </section>
+
     <section class="card attention">
       <h2>Pages readers leave early</h2>
       <p class="hint">Busy pages where fewer than 1 in 5 views scroll halfway. Counts closed days only, so today is left out.</p>
@@ -207,6 +221,7 @@ const sourceRows = ref<Array<{ channel: string; visitors: number }>>([]);
 const error = ref('');
 interface MoverRow { k: string; change: number; pct: number | null }
 const movers = ref<Array<{ dim: string; gains: MoverRow[]; losses: MoverRow[] }>>([]);
+const anomalies = ref<Array<{ day: string; visitors: number; baseline: number; change: number; direction: 'up' | 'down'; drivers: Array<{ referrer: string; change: number }> }>>([]);
 const attention = ref<Array<{ path: string; views: number; reach_50: number }>>([]);
 const landing = ref<{
   enabled: boolean;
@@ -260,14 +275,16 @@ function fmtDelta(n: number | null) {
 async function load() {
   const id = route.params.siteId;
   try {
-    const [sum, times, sources, moved, land, attn] = await Promise.all([
+    const [sum, times, sources, moved, land, attn, anom] = await Promise.all([
       api<{ data: typeof summary.value }>(`/api/v1/sites/${id}/summary?${qs.value}`),
       api<{ data: Array<{ t: string; value: number }> }>(`/api/v1/sites/${id}/timeseries?metric=${metric.value}&grain=day&${qs.value}`),
       api<{ data: Array<{ channel: string; visitors: number }> }>(`/api/v1/sites/${id}/sources?level=channel&${qs.value}`),
       api<{ data: typeof movers.value }>(`/api/v1/sites/${id}/movers?${qs.value}`),
       api<{ data: NonNullable<typeof landing.value> }>(`/api/v1/sites/${id}/landing?${qs.value}`),
       api<{ data: { pages: typeof attention.value } }>(`/api/v1/sites/${id}/attention?${qs.value}`),
+      api<{ data: { callouts: typeof anomalies.value } }>(`/api/v1/sites/${id}/anomalies?${qs.value}`),
     ]);
+    anomalies.value = anom.data.callouts;
     attention.value = attn.data.pages;
     movers.value = moved.data;
     landing.value = land.data;
@@ -350,7 +367,7 @@ watch([qs, metric], load);
 .empty { color: var(--app-text-muted); }
 
 .table-wrap { overflow-x: auto; }
-.movers h2, .attention h2, .landing h2 { margin-top: 0; }
+.movers h2, .anomalies h2, .attention h2, .landing h2 { margin-top: 0; }
 .movers h3, .landing h3 {
   margin: 1rem 0 0.4rem;
   font-size: 0.85rem;

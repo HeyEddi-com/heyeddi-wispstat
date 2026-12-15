@@ -91,6 +91,7 @@ export async function runScheduled(cron: string, env: Env): Promise<void> {
   }
   if (cron === '0 15 * * 1') {
     await runWeeklyDigest(env, env.SLACK_WEBHOOK_URL);
+    return;
   }
   console.log('Unhandled cron:', cron);
 }

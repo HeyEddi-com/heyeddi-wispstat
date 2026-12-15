@@ -24,6 +24,7 @@ Order is by user pain first, then cost. Each item names what "done" means and th
 - WS-22: branch `feat/utm-args` (UTM rollup with content and term, link traffic by every UTM value, event properties report).
 - WS-11, 12, 14: branch `feat/heatmap-rebuild` (page-relative cells by device, date-range API with a per-day path cap, scroll as a share of pageviews). WS-13 is not built: it needs Browser Rendering limits confirmed and an R2 bucket.
 - WS-20: branch `feat/attention-signals` (busy long pages where under 20% of views reach 50% scroll, on Summary, each linked to its heatmap; closed days only).
+- WS-18, WS-19: branch `feat/anomaly-callouts` (unusual days with the referrers behind them; weekly digest with week-over-week figures, top referrer change, anomaly and a per-site webhook). Digest email is not built: it needs a mail provider.
 - The marketing site moved to its own repo, `wispstat-marketing`: branch `chore/marketing-split-docs`.
 
 ## P0: Data you can trust

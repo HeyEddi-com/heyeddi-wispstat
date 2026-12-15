@@ -34,9 +34,11 @@ function toBytes(value: unknown): Uint8Array | null {
   return null;
 }
 
-export function mapSite(row: Site): Site {
+export function mapSite(row: Site & { digest_webhook?: string | null }): Site {
+  const { digest_webhook: webhook, ...rest } = row;
   return {
-    ...row,
+    ...rest,
+    digest_webhook_set: Boolean(webhook),
     honor_dnt: Boolean(row.honor_dnt),
     ingest_paused: Boolean(row.ingest_paused),
     digest_enabled: Boolean(row.digest_enabled),

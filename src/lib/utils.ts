@@ -221,3 +221,12 @@ export function errorResponse(code: string, message: string, status: number): Re
     { status }
   );
 }
+
+/** True for an https URL. Webhooks must be encrypted in transit, so http and other schemes are refused. */
+export function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}

@@ -130,3 +130,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** A new site shows nothing until its first day closes. Short pages are never flagged because they send no scroll events. The thresholds are constants in src/api/attention.ts.
 
+### 2026-12-15: Anomalies compare the same weekday, and the digest keeps its webhook in the database
+
+**Type:** decision
+
+**Context:** WS-19 needs a baseline that survives weekly traffic shape. WS-18 needs a webhook per site instead of one global secret.
+
+**Decision:** A day is unusual when it is 30 percent or more from the mean of the same weekday in the 4 weeks before it, with at least 3 of those weeks present and a mean of at least 20 visitors. Drivers are referrers that moved the same way. sites.digest_webhook (migration 0009) holds an https URL, is write-only through PATCH, and the API returns only digest_webhook_set. The secret SLACK_WEBHOOK_URL stays as the fallback.
+
+**Consequences:** Quiet sites never show callouts. Holidays can look unusual. A failed webhook is counted and does not stop other sites. Email delivery is not built.
+

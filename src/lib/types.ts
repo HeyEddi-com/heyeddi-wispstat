@@ -44,6 +44,8 @@ export interface Site {
   upgrade_direct: boolean;
   consent_mode: boolean;
   reporting_currency?: string;
+  /** True when this site has its own digest webhook. The URL itself never leaves the database. */
+  digest_webhook_set?: boolean;
   created_at: number;
 }
 

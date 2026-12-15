@@ -16,7 +16,12 @@
       </label>
       <label>Currency <input v-model="site.currency" maxlength="3" /></label>
       <label>Reporting currency <input v-model="site.reporting_currency" maxlength="3" /></label>
-      <label><input v-model="site.digest_enabled" type="checkbox" /> Weekly Slack digest (set secret SLACK_WEBHOOK_URL)</label>
+      <label><input v-model="site.digest_enabled" type="checkbox" /> Weekly Slack digest</label>
+      <label>
+        Digest webhook
+        <input v-model="digestWebhook" type="url" autocomplete="off" :placeholder="site.digest_webhook_set ? 'Saved. Type a new URL to replace it.' : 'https://hooks.slack.com/... (empty uses the account-wide secret)'" />
+      </label>
+      <label v-if="site.digest_webhook_set"><input v-model="clearWebhook" type="checkbox" /> Remove the saved webhook</label>
       <label>
         Domain
         <input v-model="domainText" placeholder="example.com" required pattern="^[A-Za-z0-9.-]+$" />
@@ -97,6 +102,7 @@ interface SiteRow {
   currency: string;
   reporting_currency: string;
   digest_enabled: boolean;
+  digest_webhook_set?: boolean;
   domains: string[];
   honor_dnt: boolean;
   ingest_paused: boolean;
@@ -108,6 +114,8 @@ interface SiteRow {
 const route = useRoute();
 const site = ref<SiteRow | null>(null);
 const domainText = ref('');
+const digestWebhook = ref('');
+const clearWebhook = ref(false);
 const zones = ref(timezoneOptions());
 const error = ref('');
 interface KeyRow {
@@ -163,6 +171,7 @@ async function save() {
         currency: site.value.currency,
         reporting_currency: site.value.reporting_currency,
         digest_enabled: site.value.digest_enabled,
+        ...(clearWebhook.value ? { digest_webhook: '' } : digestWebhook.value.trim() ? { digest_webhook: digestWebhook.value.trim() } : {}),
         domain: domainText.value.trim(),
         honor_dnt: site.value.honor_dnt,
         ingest_paused: site.value.ingest_paused,
@@ -171,6 +180,9 @@ async function save() {
         consent_mode: site.value.consent_mode,
       }),
     });
+    digestWebhook.value = '';
+    clearWebhook.value = false;
+    await load();
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not save';
   }

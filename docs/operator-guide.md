@@ -86,7 +86,23 @@ Read-only. Revoke under API keys anytime.
 
 ## Weekly digest
 
-Set `SLACK_WEBHOOK_URL`, then check Site → Settings → **Weekly Slack digest**. A summary posts to Slack on Mondays at 15:00 UTC.
+Check Site → Settings → **Weekly Slack digest**. On Mondays at 15:00 UTC each site with the digest on posts to Slack.
+
+Each site can have its own **Digest webhook** (an https URL, stored on the site and never shown again after saving). A site without one uses the `SLACK_WEBHOOK_URL` secret. A site with neither is skipped.
+
+The post covers the 7 closed days before today in the site's timezone, against the 7 days before them:
+- visitors and pageviews with the change
+- conversions and revenue when the site has goals
+- the biggest referrer change
+- the most recent unusual day and the referrers behind it
+
+Email is not built. It needs a mail provider and a secret, so it stays a later option.
+
+## Unusual days and early-exit pages
+
+Summary lists **Unusual days**: days more than 30% away from the average of the same weekday over the 4 weeks before, with the referrers that explain the gap. It needs 3 of those 4 weeks and a baseline of at least 20 visitors, so quiet sites show nothing.
+
+Summary also lists **Pages readers leave early**: pages with at least 50 views in the range where fewer than 20% of views reach 50% scroll. Short pages that fit the window send no scroll event and are never flagged. Each row links to its heatmap. Both lists read closed days only, so today is left out.
 
 ## MCP (agents)
 
