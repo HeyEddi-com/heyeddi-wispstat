@@ -5,7 +5,7 @@
 
 import type { Env, Site } from '../lib/types';
 import { shiftDate } from '../lib/dates';
-import { getLocalDate } from '../lib/utils';
+import { getLocalDate, isHttpsUrl } from '../lib/utils';
 import { anomalies, type Callout } from '../api/anomaly';
 import { movers } from '../api/movers';
 import { siteSummary } from '../api/queries';
@@ -93,7 +93,7 @@ export async function runWeeklyDigest(
   let failed = 0;
   for (const row of sites.results) {
     const webhook = row.digest_webhook || fallbackWebhook;
-    if (!webhook) {
+    if (!webhook || !isHttpsUrl(webhook)) {
       skipped += 1;
       continue;
     }

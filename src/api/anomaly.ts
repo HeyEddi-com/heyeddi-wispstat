@@ -96,7 +96,7 @@ export async function anomalies(env: Env, site: Site, range: Range): Promise<{ c
     for (const day of history) for (const k of perDay.get(day)?.keys() || []) keys.add(k);
     const drivers: Driver[] = [];
     for (const k of keys) {
-      const avg = history.reduce((sum, day) => sum + (perDay.get(day)?.get(k) || 0), 0) / history.length;
+      const avg = history.length ? history.reduce((sum, day) => sum + (perDay.get(day)?.get(k) || 0), 0) / history.length : 0;
       const change = Math.round(((today.get(k) || 0) - avg) * 10) / 10;
       // Only referrers that moved the same way as the day.
       if (callout.direction === 'up' ? change > 0 : change < 0) drivers.push({ referrer: k, change });

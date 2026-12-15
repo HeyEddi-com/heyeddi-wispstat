@@ -52,6 +52,15 @@ describe('WS-18 digest', () => {
     expect(mine?.text).toContain('Unusual day: 2026-05-04 had 190 visitors against 100 usual (+90%)');
   });
 
+  it('refuses to send to a stored URL that is not https', async () => {
+    await env.CORE.prepare('UPDATE sites SET digest_webhook = ? WHERE sid = ?').bind('http://internal.example/hook', sid).run();
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => { posts.push(url); return new Response('ok'); });
+    await runWeeklyDigest(env, undefined, NOW);
+    expect(posts).not.toContain('http://internal.example/hook');
+    await env.CORE.prepare('UPDATE sites SET digest_webhook = ? WHERE sid = ?').bind('https://hooks.example/site-a', sid).run();
+  });
+
   it('skips a site with no webhook anywhere, and clears a saved one', async () => {
     const cleared = await call(`/api/v1/sites/${siteId}`, { method: 'PATCH', headers: { cookie, 'content-type': 'application/json', 'x-ws-csrf': '1' }, body: JSON.stringify({ digest_webhook: '' }) });
     expect(cleared.status).toBe(200);

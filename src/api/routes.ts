@@ -38,6 +38,7 @@ import {
 import { hostMatchesAnyDomain, resolveSiteDomain } from '../lib/domains';
 import { listVisits, parseVisitFilters, visitSpan, visitTimeline } from './visits';
 import { landing, movers } from './movers';
+import { isHttpsUrl } from '../lib/utils';
 import { anomalies } from './anomaly';
 import { scrollAttention } from './attention';
 import { heatmapForRange, parseHeatQuery } from './heatmap';
@@ -95,14 +96,6 @@ function hostOf(value: string): string | null {
     return new URL(value).hostname.toLowerCase();
   } catch {
     return null;
-  }
-}
-
-function isHttpsUrl(value: string): boolean {
-  try {
-    return new URL(value).protocol === 'https:';
-  } catch {
-    return false;
   }
 }
 
