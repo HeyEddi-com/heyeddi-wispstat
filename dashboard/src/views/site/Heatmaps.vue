@@ -146,7 +146,7 @@ const range = useRange();
 const from = ref(range.from.value);
 const to = ref(range.to.value);
 const device = ref('all');
-const path = ref('');
+const path = ref(typeof route.query.path === 'string' ? route.query.path : '');
 const data = ref<HeatBody | null>(null);
 const error = ref('');
 const gridSize = computed(() => data.value?.grid_size || 12);
