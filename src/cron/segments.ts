@@ -35,7 +35,10 @@ export interface SegmentDayRow {
 
 type Raw = { f: string; b?: string; visitors: number; pv: number; events: number; conversions: number; converters: number; value_x100: number };
 
-/** What one visitor did that day. */
+/**
+ * What one visitor did that day. A path filter means "visitors who viewed this page", so their whole day
+ * is counted, the same as the live read in src/api/segment.ts.
+ */
 function agg(ev: string): string {
   return `(SELECT vh,
       SUM(CASE WHEN k = 0 THEN 1 ELSE 0 END) AS pv,
@@ -124,7 +127,7 @@ export async function segmentRowsForDay(env: Env, sid: number, day: string): Pro
                    COALESCE(SUM(e.value_x100), 0) AS value_x100,
                    ROW_NUMBER() OVER (PARTITION BY v.${col} ORDER BY SUM(CASE WHEN e.k = 0 THEN 1 ELSE 0 END) DESC, e.path) AS rn
             FROM ${ev} e JOIN ${vis} v ON v.sid = e.sid AND v.vh = e.vh
-            WHERE e.sid = ? AND v.${col} IN (${marks(values.length)})
+            WHERE e.sid = ? AND v.${col} IN (${marks(values.length)}) AND e.path != ''
             GROUP BY v.${col}, e.path
           ) WHERE rn <= ${ROWS_PER_PAIR}
         `, [sid, ...values]);
