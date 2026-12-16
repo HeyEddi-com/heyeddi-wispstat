@@ -104,6 +104,10 @@ Summary lists **Unusual days**: days more than 30% away from the average of the 
 
 Summary also lists **Pages readers leave early**: pages with at least 50 views in the range where fewer than 20% of views reach 50% scroll. Short pages that fit the window send no scroll event and are never flagged. Each row links to its heatmap. Both lists read closed days only, so today is left out.
 
+## Funnels
+
+A funnel counts visitors who hit its events in order. The count for each day is saved when the day closes, so a funnel covers any range back to the day it was created. Days before that have no counts, and the Funnels page says where the counts start. Visitors are identified by a hash that changes daily, so a person who returns the next day counts again.
+
 ## Teams
 
 Site → Settings → **Members**. Enter an email and a role.
