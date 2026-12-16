@@ -68,12 +68,14 @@ export function isMachinePrincipal(principal: Principal): boolean {
 async function accountKeyId(env: Env, presented: string): Promise<string | null> {
   const match = presented.match(/^wsa_([A-Za-z0-9_-]{8,64})$/);
   if (!match) return null;
-  const row = await env.CORE.prepare('SELECT key_id FROM account_keys WHERE key_hash = ? AND revoked_at IS NULL')
-    .bind(await sha256(presented)).first<{ key_id: string }>();
+  const row = await env.CORE.prepare('SELECT key_id, last_used_day FROM account_keys WHERE key_hash = ? AND revoked_at IS NULL')
+    .bind(await sha256(presented)).first<{ key_id: string; last_used_day: string | null }>();
   if (!row) return null;
   const day = new Date().toISOString().slice(0, 10);
-  await env.CORE.prepare('UPDATE account_keys SET last_used_day = ? WHERE key_id = ? AND (last_used_day IS NULL OR last_used_day != ?)')
-    .bind(day, row.key_id, day).run();
+  // One write per key per day, so polling with a key does not queue writes in D1.
+  if (row.last_used_day !== day) {
+    await env.CORE.prepare('UPDATE account_keys SET last_used_day = ? WHERE key_id = ?').bind(day, row.key_id).run();
+  }
   return row.key_id;
 }
 
