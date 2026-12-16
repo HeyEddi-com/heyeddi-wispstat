@@ -104,6 +104,14 @@ Summary lists **Unusual days**: days more than 30% away from the average of the 
 
 Summary also lists **Pages readers leave early**: pages with at least 50 views in the range where fewer than 20% of views reach 50% scroll. Short pages that fit the window send no scroll event and are never flagged. Each row links to its heatmap. Both lists read closed days only, so today is left out.
 
+## Teams
+
+Site → Settings → **Members**. Enter an email and a role.
+- If the person already has an account, they get access to the site at once.
+- If not, an account is created without a password and you get an invite link to copy. It works once and expires after 7 days. Wispstat does not send email. Saving the person again makes a new link.
+- A **viewer** can read the site. An **owner** of the site can also change its settings, goals, keys and members. A site owner has no rights on other sites and cannot delete the site: only an account owner can.
+- Emails match without regard to capitalisation, for sign-in and for invites.
+
 ## Delete a site
 
 Site → Settings → **Delete this site**. Type the domain to confirm. This removes the site, its keys, goals, rollups and raw events from the Worker's databases. Backups in R2 keep their copy until they age out. Only a signed-in owner can do it: API keys cannot.

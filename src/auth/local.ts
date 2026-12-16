@@ -6,6 +6,7 @@ import type { Env } from '../lib/types';
 import { getConfig, CONSTANTS } from '../../wispstat.config';
 import { generateToken, errorResponse, sha256, timingSafeEqual } from '../lib/utils';
 import { authBlocked, authFailed } from './throttle';
+import { findInvite } from './invite';
 import { clearSessionCookie, parseCookies, sessionCookieName, setSessionCookie } from './cookies';
 
 const SESSION_TTL_SEC = 7 * 86400;
@@ -130,17 +131,18 @@ export async function handleLogin(request: Request, env: Env): Promise<Response>
 
   const ip = request.headers.get('cf-connecting-ip') || '';
   const nowSec = Math.floor(Date.now() / 1000);
-  if (await authBlocked(env, ip, body.email, nowSec)) return tooMany();
+  const account = body.email.trim().toLowerCase();
+  if (await authBlocked(env, ip, account, nowSec)) return tooMany();
 
   const user = await env.CORE.prepare(
-    "SELECT user_id, pw_hash FROM users WHERE provider = 'local' AND email = ?"
-  ).bind(body.email).first<{ user_id: string; pw_hash: string }>();
+    "SELECT user_id, pw_hash FROM users WHERE provider = 'local' AND lower(email) = ?"
+  ).bind(account).first<{ user_id: string; pw_hash: string }>();
 
   // Always run the PBKDF2 step so an unknown email takes as long as a wrong password.
   const stored = user?.pw_hash || (await decoyHash(getConfig(env).pbkdf2Iterations));
   const valid = (await verifyPassword(body.password, stored)) && !!user?.pw_hash;
   if (!user || !valid) {
-    await authFailed(env, ip, body.email, nowSec);
+    await authFailed(env, ip, account, nowSec);
     return errorResponse('invalid_credentials', 'Invalid email or password', 401);
   }
 
@@ -189,6 +191,55 @@ export async function handleLogout(request: Request, env: Env): Promise<Response
       },
     }
   );
+}
+
+/**
+ * GET /auth/invite/:token tells the invite page whose account it is for.
+ * POST /auth/invite sets the password and signs the person in.
+ */
+export async function handleInvite(request: Request, env: Env, tokenFromPath?: string): Promise<Response> {
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (await authBlocked(env, ip, 'invite', nowSec)) return tooMany();
+
+  if (request.method === 'GET') {
+    const found = await findInvite(env, tokenFromPath || '', nowSec);
+    if (!found) {
+      await authFailed(env, ip, 'invite', nowSec);
+      return errorResponse('invalid_invite', 'This invite link is not valid or has expired', 404);
+    }
+    return Response.json({ email: found.email }, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
+  if (request.method !== 'POST') return errorResponse('method_not_allowed', 'POST required', 405);
+
+  const body = await readBody<{ token?: unknown; password?: unknown }>(request);
+  if (!body || typeof body.token !== 'string' || typeof body.password !== 'string') {
+    return errorResponse('invalid_json', 'Request body must be JSON with token and password', 400);
+  }
+  const found = await findInvite(env, body.token, nowSec);
+  if (!found) {
+    await authFailed(env, ip, 'invite', nowSec);
+    return errorResponse('invalid_invite', 'This invite link is not valid or has expired', 400);
+  }
+  if (body.password.length < 12) return errorResponse('weak_password', 'Password must be at least 12 characters', 400);
+
+  const config = getConfig(env);
+  const { hash, salt } = await hashPassword(body.password, config.pbkdf2Iterations);
+  const token = generateToken(CONSTANTS.SESSION_TOKEN_BYTES);
+  const tokenHash = await sha256(token);
+  const results = await env.CORE.batch([
+    env.CORE.prepare('UPDATE users SET pw_hash = ? WHERE user_id = ? AND pw_hash IS NULL')
+      .bind(`pbkdf2:${config.pbkdf2Iterations}:${salt}:${hash}`, found.userId),
+    env.CORE.prepare('DELETE FROM invites WHERE user_id = ?').bind(found.userId),
+  ]);
+  // A second use of the same link finds no pending user and changes nothing.
+  if (!results[0]!.meta.changes) return errorResponse('invalid_invite', 'This invite link is not valid or has expired', 400);
+  await env.CORE.prepare(`
+    INSERT INTO login_sessions (token_hash, user_id, created_at, expires_at, auth_time) VALUES (?, ?, ?, ?, ?)
+  `).bind(tokenHash, found.userId, nowSec, nowSec + SESSION_TTL_SEC, nowSec).run();
+  return Response.json({ user_id: found.userId }, {
+    headers: { 'Set-Cookie': setSessionCookie(token, SESSION_TTL_SEC), 'Cache-Control': 'private, no-store' },
+  });
 }
 
 async function hashPassword(password: string, iterations: number): Promise<{ hash: string; salt: string }> {

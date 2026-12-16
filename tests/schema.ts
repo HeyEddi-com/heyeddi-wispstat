@@ -8,6 +8,7 @@ import shareTokenSql from '../migrations/core/0006_share_token.sql?raw';
 import utmArgsSql from '../migrations/core/0007_utm_args.sql?raw';
 import heatDeviceSql from '../migrations/core/0008_heat_device.sql?raw';
 import digestWebhookSql from '../migrations/core/0009_digest_webhook.sql?raw';
+import invitesSql from '../migrations/core/0010_invites.sql?raw';
 import ingestSql from '../migrations/ingest/0001_initial_schema.sql?raw';
 
 let ready = false;
@@ -42,6 +43,7 @@ export async function applySchema(): Promise<void> {
   await runSql(env.CORE, utmArgsSql);
   await runSql(env.CORE, heatDeviceSql);
   await runSql(env.CORE, digestWebhookSql);
+  await runSql(env.CORE, invitesSql);
   await runSql(env.INGEST, ingestSql);
   ready = true;
 }
