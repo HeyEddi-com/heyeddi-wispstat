@@ -1,14 +1,16 @@
 <template>
   <div>
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p class="hint">
       These rows are the UTM values already on incoming links. Add <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>utm_content</code>, and <code>utm_term</code> to a URL and they show up here. A goal is not a campaign.
     </p>
     <div class="toolbar">
       <button type="button" @click="open = true">Generate a link</button>
     </div>
-    <p v-if="!rows.length && !error" class="empty">No UTM values in this range.</p>
-    <table v-else>
+    <p v-if="!loaded && !error" class="hint" role="status">Loading…</p>
+    <p v-else-if="!rows.length && !error" class="empty">No UTM values in this range.</p>
+    <div v-else class="table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways on narrow screens">
+    <table>
       <thead>
         <tr><th>Source</th><th>Medium</th><th>Campaign</th><th>Content</th><th>Term</th><th>Visitors</th><th>Pageviews</th></tr>
       </thead>
@@ -24,6 +26,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
 
     <div v-if="open" class="modal" role="dialog" aria-modal="true" aria-labelledby="utm-gen">
       <form class="card" @submit.prevent="create">
@@ -82,6 +85,7 @@ const { qs } = useRange();
 const rows = ref<Row[]>([]);
 const links = ref<Link[]>([]);
 const error = ref('');
+const loaded = ref(false);
 const open = ref(false);
 const made = ref('');
 const form = reactive({ label: '', base_url: '', utm_source: '', utm_medium: '', utm_campaign: '', utm_content: '', utm_term: '' });
@@ -97,6 +101,8 @@ async function load() {
     links.value = saved.data || [];
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load UTM data';
+  } finally {
+    loaded.value = true;
   }
 }
 

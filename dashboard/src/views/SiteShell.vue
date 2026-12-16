@@ -1,19 +1,11 @@
 <template>
   <div class="site-shell">
     <p class="back"><router-link to="/">← All sites</router-link></p>
-    <nav class="subnav">
-      <router-link :to="link('')">Overview</router-link>
-      <router-link :to="link('live')">Live</router-link>
-      <router-link :to="link('visits')">Visits</router-link>
-      <router-link :to="link('heatmaps')">Heatmaps</router-link>
-      <router-link :to="link('sources')">Sources</router-link>
-      <router-link :to="link('goals')">Goals</router-link>
-      <router-link :to="link('funnels')">Funnels</router-link>
-      <router-link :to="link('breakdown/path')">Pages</router-link>
-      <router-link :to="link('breakdown/event')">Events</router-link>
-      <router-link :to="link('utm')">UTM links</router-link>
-      <router-link :to="link('export')">Export</router-link>
-      <router-link :to="link('settings')">Settings</router-link>
+    <nav class="subnav" aria-label="Site sections">
+      <div v-for="group in groups" :key="group.label" class="nav-group" role="group" :aria-label="group.label">
+        <span class="nav-label">{{ group.label }}</span>
+        <router-link v-for="item in group.items" :key="item.to" :to="link(item.to)" :class="{ 'router-link-exact-active': isActive(item.to) }">{{ item.label }}</router-link>
+      </div>
     </nav>
     <form class="toolbar range" @submit.prevent="apply">
       <label>From <input v-model="fromInput" type="date" /></label>
@@ -42,6 +34,40 @@ watch([from, to], () => {
   toInput.value = to.value;
 });
 
+const groups = [
+  { label: 'Reports', items: [
+    { label: 'Overview', to: '' },
+    { label: 'Live', to: 'live' },
+    { label: 'Sources', to: 'sources' },
+    { label: 'Pages', to: 'breakdown/path' },
+    { label: 'Audience', to: 'breakdown/country' },
+    { label: 'Events', to: 'breakdown/event' },
+  ] },
+  { label: 'Behavior', items: [
+    { label: 'Visits', to: 'visits' },
+    { label: 'Heatmaps', to: 'heatmaps' },
+    { label: 'Goals', to: 'goals' },
+    { label: 'Funnels', to: 'funnels' },
+  ] },
+  { label: 'Settings', items: [
+    { label: 'UTM links', to: 'utm' },
+    { label: 'Export', to: 'export' },
+    { label: 'Settings', to: 'settings' },
+  ] },
+];
+
+// The Pages, Audience and Events tabs each cover several breakdowns, so they stay lit on all of them.
+const audience = ['country', 'lang', 'device', 'browser', 'os'];
+const pages = ['path', 'entry', 'ref_host'];
+function isActive(suffix: string) {
+  const dim = String(route.params.dim || '');
+  if (suffix === 'breakdown/country') return route.path.includes('/breakdown/') && audience.includes(dim);
+  if (suffix === 'breakdown/path') return route.path.includes('/breakdown/') && pages.includes(dim);
+  if (suffix === 'breakdown/event') return route.path.includes('/breakdown/') && dim === 'event';
+  const base = `/sites/${route.params.siteId}`;
+  return route.path === (suffix ? `${base}/${suffix}` : base);
+}
+
 function link(suffix: string) {
   const base = `/sites/${route.params.siteId}`;
   return linkTo(suffix ? `${base}/${suffix}` : base);
@@ -53,6 +79,8 @@ function apply() {
 </script>
 
 <style scoped>
+.nav-group { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.nav-label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--app-text-muted); margin-right: 0.25rem; }
 .back {
   margin: 0 0 0.5rem;
 }

@@ -63,6 +63,7 @@
         </router-link>
       </article>
     </div>
+    <p v-else-if="!loaded && !error" class="hint" role="status">Loading…</p>
     <p v-else-if="!unauthorized && !error && !adding" class="empty">No sites yet.</p>
 
     <form v-if="adding" class="card add" @submit.prevent="addSite">
@@ -115,6 +116,7 @@ const sites = ref<Card[]>([]);
 const budget = ref<Budget | null>(null);
 const error = ref('');
 const unauthorized = ref(false);
+const loaded = ref(false);
 const name = ref('');
 const domain = ref('');
 const tz = ref(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
@@ -144,6 +146,8 @@ async function load() {
     unauthorized.value = err instanceof ApiError && err.status === 401;
     if (unauthorized.value) setAuthed(false);
     error.value = err instanceof ApiError ? err.message : 'Could not load overview';
+  } finally {
+    loaded.value = true;
   }
 }
 
@@ -178,7 +182,7 @@ onMounted(load);
   font-size: 0.72rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 .hero {

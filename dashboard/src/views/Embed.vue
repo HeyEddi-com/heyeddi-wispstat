@@ -76,7 +76,7 @@ onMounted(async () => {
   font-size: 0.7rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 h1 {

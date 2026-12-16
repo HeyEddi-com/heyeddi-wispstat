@@ -16,9 +16,11 @@
       </label>
     </div>
     <p class="hint">A campaign is the <code>utm_campaign</code> on a link someone clicked. You do not create campaigns here. A goal is a path or event you define on the Goals tab.</p>
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-else-if="!loaded" class="hint" role="status">Loading…</p>
     <p v-else-if="!rows.length" class="empty">No sources in this range.</p>
-    <table v-else>
+    <div v-else class="table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways on narrow screens">
+    <table>
       <thead>
         <tr><th>Channel</th><th>Source</th><th>Campaign</th><th>Visitors</th><th>Conv. rate</th><th>Revenue</th><th>Rev / visitor</th></tr>
       </thead>
@@ -34,6 +36,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
   </div>
 </template>
 
@@ -60,6 +63,7 @@ const goal = ref('');
 const goals = ref<Array<{ goal_id: number; name: string }>>([]);
 const rows = ref<Row[]>([]);
 const error = ref('');
+const loaded = ref(false);
 const currency = ref('USD');
 
 function rate(value: number | undefined) {
@@ -73,6 +77,7 @@ function money(value: number | undefined) {
 
 async function load() {
   const id = route.params.siteId;
+  error.value = '';
   const goalQs = goal.value ? `&goal=${goal.value}` : '';
   try {
     const body = await api<{ data: Row[]; currency?: string }>(`/api/v1/sites/${id}/sources?level=${level.value}&${qs.value}${goalQs}`);
@@ -80,6 +85,8 @@ async function load() {
     currency.value = body.currency || 'USD';
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load sources';
+  } finally {
+    loaded.value = true;
   }
 }
 

@@ -59,7 +59,7 @@ async function submit() {
   font-size: 0.72rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 h1 {

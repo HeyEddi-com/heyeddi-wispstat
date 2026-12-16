@@ -1,7 +1,8 @@
 <template>
   <section class="card">
     <h2>{{ title }}</h2>
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-else-if="!loaded" class="hint" role="status">Loading…</p>
     <ul v-else class="rows">
       <li v-for="row in rows" :key="row.k">
         <span>{{ row.k }}</span>
@@ -23,9 +24,11 @@ const route = useRoute();
 const { qs } = useRange();
 const rows = ref<Array<{ k: string; pv: number; visitors: number; events: number }>>([]);
 const error = ref('');
+const loaded = ref(false);
 
 async function load() {
   error.value = '';
+  loaded.value = false;
   try {
     const body = await api<{ data: typeof rows.value }>(
       `/api/v1/sites/${route.params.siteId}/breakdown?dim=${props.dim}&${qs.value}`
@@ -34,6 +37,8 @@ async function load() {
   } catch (err) {
     rows.value = [];
     error.value = err instanceof ApiError ? err.message : 'Could not load this breakdown';
+  } finally {
+    loaded.value = true;
   }
 }
 

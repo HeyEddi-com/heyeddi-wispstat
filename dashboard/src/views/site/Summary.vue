@@ -309,7 +309,7 @@ watch([qs, metric], load);
   font-size: 0.72rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 .hero {
   display: flex;
@@ -388,6 +388,7 @@ watch([qs, metric], load);
 }
 .mover-list .name { overflow-wrap: anywhere; }
 .mover-list .change { white-space: nowrap; font-family: var(--app-font-mono); }
+.mover-list .change a { margin-left: 0.75rem; font-family: var(--app-font-body); }
 .mover-list [data-sign='up'] .change { color: var(--app-ok); }
 .mover-list [data-sign='down'] .change { color: var(--app-danger); }
 .flagged td { background: var(--app-accent-soft); }

@@ -1,3 +1,5 @@
+import { setAuthed } from './session';
+
 export class ApiError extends Error {
   status: number;
 
@@ -19,8 +21,19 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => ({}));
+  // A sign-in that has expired sends the person back to the login page, whichever view asked.
+  // Login, claim and invite requests answer 401 for a wrong password, which the form shows itself.
+  if (response.status === 401 && !path.startsWith('/auth/') && !onPublicPage()) {
+    setAuthed(false);
+    window.location.assign('/login');
+  }
   if (!response.ok) {
     throw new ApiError(response.status, data.error?.message || 'Request failed');
   }
   return data as T;
+}
+
+function onPublicPage(): boolean {
+  const here = window.location.pathname;
+  return here === '/login' || here === '/claim' || here === '/docs' || here.startsWith('/embed/') || here.startsWith('/invite/');
 }

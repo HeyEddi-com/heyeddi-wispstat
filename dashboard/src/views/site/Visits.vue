@@ -204,7 +204,7 @@ watch(qs, reload);
   font-size: 0.72rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 .hero h1 {
@@ -281,7 +281,7 @@ watch(qs, reload);
 
 .tags {
   font-size: 0.75rem;
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 .paths {
@@ -330,7 +330,7 @@ watch(qs, reload);
 
 .pill[data-kind='ev'] {
   border-color: var(--app-accent);
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 .small {

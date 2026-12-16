@@ -180,3 +180,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** A new funnel has no history before the day it was made, except the raw days. Editing steps is not supported, so stored rows cannot go stale. Visits and Live stay raw-only by nature.
 
+### 2026-12-15: Dashboard fonts ship with the bundle; accent text uses a lighter token
+
+**Type:** decision
+
+**Context:** WS-30 and WS-31: the page asked Google Fonts for fonts, which the CSP already blocked, and accent green text measured 2.8:1 on the dark surface.
+
+**Decision:** Fonts come from @fontsource packages and are copied into the build, with asset inlining off so no font becomes a data: URL under the CSP. A new --app-link token (7.9:1) is used for text and focus rings, and --app-accent stays for fills. Charts take colours from tokens through CSS classes. The Retention view is dropped from the router.
+
+**Consequences:** The bundle grows by about 140 KB of font files, fetched only when used. Any new text in the accent colour should use --app-link.
+

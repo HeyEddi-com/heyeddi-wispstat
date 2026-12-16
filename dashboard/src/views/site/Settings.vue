@@ -354,7 +354,7 @@ onMounted(load);
 }
 button.secondary {
   background: transparent;
-  color: var(--app-accent);
+  color: var(--app-link);
   border: 1px solid var(--app-border);
 }
 </style>

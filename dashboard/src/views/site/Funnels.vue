@@ -1,11 +1,12 @@
 <template>
   <div>
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="toolbar">
       <button type="button" @click="adding = !adding">{{ adding ? 'Close' : 'New funnel' }}</button>
     </div>
     <p class="hint">A funnel counts people who hit your events in order. Steps are event names you already track. A campaign is a <code>utm_campaign</code> on a link, not a funnel.</p>
-    <p v-if="!funnels.length" class="empty">No funnels yet.</p>
+    <p v-if="!loaded" class="hint" role="status">Loading…</p>
+    <p v-else-if="!funnels.length && !error" class="empty">No funnels yet.</p>
     <form v-if="adding" class="card" @submit.prevent="create">
       <h2>New funnel</h2>
       <p v-if="!eventNames.length" class="hint">No events in this range yet. Send an event, then come back. Steps are chosen from that list.</p>
@@ -33,7 +34,7 @@
       </p>
       <p v-if="funnel.truncated" class="hint">A very busy day was cut off at 20,000 events, so counts for it are low.</p>
       <p class="hint">Counts are visitor-days. A person who comes back on another day counts again.</p>
-      <button type="button" @click="remove(funnel.funnel_id)">Delete</button>
+      <button type="button" @click="remove(funnel)">Delete</button>
     </article>
   </div>
 </template>
@@ -61,6 +62,7 @@ const name = ref('');
 const eventNames = ref<string[]>([]);
 const stepPicks = ref<string[]>([]);
 const error = ref('');
+const loaded = ref(false);
 const adding = ref(false);
 
 async function load() {
@@ -79,6 +81,8 @@ async function load() {
     }
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load funnels';
+  } finally {
+    loaded.value = true;
   }
 }
 
@@ -104,9 +108,15 @@ async function create() {
   }
 }
 
-async function remove(id: number) {
-  await api(`/api/v1/sites/${route.params.siteId}/funnels/${id}`, { method: 'DELETE' });
-  await load();
+async function remove(funnel: Funnel) {
+  if (!window.confirm(`Delete the funnel "${funnel.name}"? Its saved daily counts are removed too.`)) return;
+  error.value = '';
+  try {
+    await api(`/api/v1/sites/${route.params.siteId}/funnels/${funnel.funnel_id}`, { method: 'DELETE' });
+    await load();
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not delete the funnel';
+  }
 }
 
 onMounted(load);
