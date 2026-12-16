@@ -80,6 +80,13 @@ describe('WS-23 funnels over more than the raw window', () => {
     expect(res.status).toBe(400);
   });
 
+  it('answers a JSON null body with 400, not 500', async () => {
+    const res = await call(`/api/v1/sites/${siteId}/funnels`, { method: 'POST', headers: { cookie, ...H }, body: 'null' });
+    expect(res.status).toBe(400);
+    const members = await call(`/api/v1/sites/${siteId}/members`, { method: 'PUT', headers: { cookie, ...H }, body: 'null' });
+    expect(members.status).toBe(400);
+  });
+
   it('drops the rollup rows with the funnel', async () => {
     await call(`/api/v1/sites/${siteId}/funnels/${funnelId}`, { method: 'DELETE', headers: { cookie, 'x-ws-csrf': '1' } });
     expect(await env.CORE.prepare('SELECT 1 AS x FROM funnel_daily WHERE sid = ? AND funnel_id = ?').bind(sid, funnelId).first()).toBeNull();

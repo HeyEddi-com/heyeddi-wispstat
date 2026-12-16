@@ -288,7 +288,7 @@ export function registerApi(app: App): void {
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
     if (opened.principal.kind !== 'user' || opened.principal.siteOwner) return errorResponse('forbidden', 'Only an account owner can delete a site', 403);
-    const body = await c.req.json<{ confirm?: unknown }>().catch(() => ({} as { confirm?: unknown }));
+    const body = (await c.req.json<{ confirm?: unknown }>().catch(() => null)) ?? {};
     const domains = JSON.parse(opened.site.domains || '[]') as string[];
     const confirm = typeof body.confirm === 'string' ? body.confirm.trim().toLowerCase() : '';
     if (!confirm || !domains.map((d) => d.toLowerCase()).includes(confirm)) {
@@ -608,7 +608,7 @@ export function registerApi(app: App): void {
     if (opened instanceof Response) return opened;
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
-    const body = await c.req.json<{ email?: unknown; role?: unknown; remove?: unknown }>().catch(() => ({} as { email?: unknown; role?: unknown; remove?: unknown }));
+    const body = (await c.req.json<{ email?: unknown; role?: unknown; remove?: unknown }>().catch(() => null)) ?? {};
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 254) return errorResponse('invalid_email', 'Enter a valid email address', 400);
     if (body.remove !== true && body.role !== 'owner' && body.role !== 'viewer') return errorResponse('invalid_role', 'Role must be owner or viewer', 400);
@@ -772,7 +772,7 @@ export function registerApi(app: App): void {
     if (opened instanceof Response) return opened;
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
-    const body = await c.req.json<{ name?: unknown; steps?: unknown }>().catch(() => ({} as { name?: unknown; steps?: unknown }));
+    const body = (await c.req.json<{ name?: unknown; steps?: unknown }>().catch(() => null)) ?? {};
     const rawSteps = Array.isArray(body.steps) && body.steps.every((step) => typeof step === 'string') ? (body.steps as string[]) : [];
     const steps = rawSteps.map((step) => step.trim()).filter(Boolean).slice(0, 8);
     if (typeof body.name !== 'string' || !body.name.trim() || steps.length < 2) return errorResponse('invalid_funnel', 'Name and at least two steps are required', 400);
