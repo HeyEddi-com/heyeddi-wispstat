@@ -160,3 +160,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Production has SESSION_SECRET set, so stored hashes are unchanged. A new self-hoster must set it, which check:secrets already requires.
 
+### 2026-12-15: Invites are links, not email
+
+**Type:** decision
+
+**Context:** WS-24: only the claim flow created users, so PUT /members could not add anyone new.
+
+**Decision:** Adding an unknown email creates a viewer account with no password and returns a one-time link (hash stored in invites, 7 days). Opening the link sets the password and signs the person in. No email is sent. A member whose role on a site is owner gets owner rights on that site only (principal.siteOwner), and cannot delete it. Emails are matched with lower().
+
+**Consequences:** Owners share the link themselves until a mail provider exists. Migration 0010 adds a unique index on lower(email), which would fail on an instance that already holds two accounts differing only in case.
+

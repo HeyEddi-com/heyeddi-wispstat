@@ -19,6 +19,7 @@ import Settings from './views/site/Settings.vue';
 import Visits from './views/site/Visits.vue';
 import Heatmaps from './views/site/Heatmaps.vue';
 import Embed from './views/Embed.vue';
+import Invite from './views/Invite.vue';
 import { authReady, authed, loadConfig, refreshAuth } from './lib/session';
 
 const publicWhenClaimed = new Set(['/login', '/docs']);
@@ -31,6 +32,7 @@ const router = createRouter({
     { path: '/instructions', redirect: '/docs' },
     { path: '/claim', component: Claim },
     { path: '/login', component: Login },
+    { path: '/invite/:token', component: Invite },
     { path: '/embed/:siteId', component: Embed },
     {
       path: '/sites/:siteId',
@@ -54,7 +56,7 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  if (to.path.startsWith('/embed')) return true;
+  if (to.path.startsWith('/embed') || to.path.startsWith('/invite/')) return true;
   const config = await loadConfig().catch(() => ({ claimed: false, auth_providers: ['local'] }));
   if (!config.claimed && to.path !== '/claim') return '/claim';
   if (config.claimed && to.path === '/claim') return '/';

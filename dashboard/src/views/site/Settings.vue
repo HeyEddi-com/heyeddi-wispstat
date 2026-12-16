@@ -79,11 +79,26 @@
     </form>
     <form class="card" @submit.prevent="addMember">
       <h2>Members</h2>
-      <label>Email <input v-model="memberEmail" type="email" /></label>
+      <p class="hint">Add someone by email. If they have no account yet you get a link that lets them choose a password. It works once and expires in 7 days. No email is sent, so share the link yourself. A viewer can read this site. An owner can also change it.</p>
+      <ul v-if="members.length" class="members">
+        <li v-for="row in members" :key="row.email">
+          <span>{{ row.email }} <small v-if="row.pending">(invite not used yet)</small></span>
+          <span class="member-actions">
+            <select :value="row.role" :aria-label="`Role for ${row.email}`" @change="setRole(row.email, ($event.target as HTMLSelectElement).value)">
+              <option value="viewer">Viewer</option><option value="owner">Owner</option>
+            </select>
+            <button v-if="row.pending" type="button" class="linkish" @click="setRole(row.email, row.role)">New link</button>
+            <button type="button" class="linkish" @click="removeMember(row.email)">Remove</button>
+          </span>
+        </li>
+      </ul>
+      <p v-else class="hint">Nobody else has access.</p>
+      <label>Email <input v-model="memberEmail" type="email" autocomplete="off" /></label>
       <label>Role
         <select v-model="memberRole"><option value="viewer">Viewer</option><option value="owner">Owner</option></select>
       </label>
-      <button type="submit">Save member</button>
+      <button type="submit">Add member</button>
+      <p v-if="inviteLink" class="share-out">Invite link for {{ inviteFor }}: <code>{{ inviteLink }}</code></p>
     </form>
     <form v-if="site" class="card danger" @submit.prevent="removeSite">
       <h2>Delete this site</h2>
@@ -143,6 +158,9 @@ const keyOrigins = ref('');
 const revealed = ref('');
 const shareLabel = ref('Client share');
 const sharing = ref(false);
+const members = ref<Array<{ email: string; role: string; pending: boolean }>>([]);
+const inviteLink = ref('');
+const inviteFor = ref('');
 const memberEmail = ref('');
 const memberRole = ref('viewer');
 const propsJson = ref('[]');
@@ -163,6 +181,7 @@ async function load() {
   domainText.value = site.value?.domains[0] || '';
   zones.value = timezoneOptions(site.value?.tz);
   keys.value = keyBody.data;
+  await loadMembers().catch(() => { members.value = []; });
   propsJson.value = JSON.stringify(propsBody.data.map(({ key, allowed }) => ({ key, allowed })), null, 2);
 }
 
@@ -275,23 +294,48 @@ async function revoke(id: string) {
   await load();
 }
 
-async function addMember() {
+async function loadMembers() {
+  const body = await api<{ data: Array<{ email: string; role: string; pending: boolean }> }>(`/api/v1/sites/${route.params.siteId}/members`);
+  members.value = body.data;
+}
+
+async function putMember(email: string, payload: Record<string, unknown>) {
   error.value = '';
   try {
-    await api(`/api/v1/sites/${route.params.siteId}/members`, {
+    const result = await api<{ invite?: { url: string } }>(`/api/v1/sites/${route.params.siteId}/members`, {
       method: 'PUT',
-      body: JSON.stringify({ email: memberEmail.value, role: memberRole.value }),
+      body: JSON.stringify({ email, ...payload }),
     });
-    memberEmail.value = '';
+    inviteLink.value = result.invite?.url || '';
+    inviteFor.value = result.invite ? email : '';
+    await loadMembers();
+    return true;
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not save member';
+    return false;
   }
+}
+
+async function addMember() {
+  if (await putMember(memberEmail.value, { role: memberRole.value })) memberEmail.value = '';
+}
+
+function setRole(email: string, role: string) {
+  return putMember(email, { role });
+}
+
+function removeMember(email: string) {
+  return putMember(email, { remove: true });
 }
 
 onMounted(load);
 </script>
 
 <style scoped>
+.members { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.5rem; }
+.members li { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.linkish { background: transparent; border: 0; color: var(--app-accent); padding: 0; cursor: pointer; text-decoration: underline; }
+.member-actions { display: flex; gap: 0.5rem; align-items: center; }
 .danger { border-color: var(--app-danger); }
 .danger h2 { color: var(--app-danger); }
 .hint {

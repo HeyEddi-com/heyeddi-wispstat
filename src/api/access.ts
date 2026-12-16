@@ -12,6 +12,8 @@ export interface UserPrincipal {
   userId: string;
   role: 'owner' | 'viewer';
   authTime: number;
+  /** Set when the role is owner only because the user owns this one site. */
+  siteOwner?: boolean;
 }
 
 export interface KeyPrincipal {
@@ -154,6 +156,15 @@ export function assertOwner(principal: Principal): Response | null {
 }
 
 export async function loadSite(env: Env, principal: Principal, siteRef: string): Promise<Site | Response> {
+  const opened = await loadSiteAs(env, principal, siteRef);
+  return opened instanceof Response ? opened : opened.site;
+}
+
+/**
+ * Loads a site and the principal as it applies to that site. A member whose role on this site
+ * is owner gets owner rights here, whatever their account-wide role is.
+ */
+export async function loadSiteAs(env: Env, principal: Principal, siteRef: string): Promise<{ site: Site; principal: Principal } | Response> {
   const row = await env.CORE.prepare(
     'SELECT * FROM sites WHERE site_id = ? OR (slug IS NOT NULL AND slug = ?)'
   ).bind(siteRef, siteRef).first<Site>();
@@ -161,14 +172,15 @@ export async function loadSite(env: Env, principal: Principal, siteRef: string):
   const site = mapSite(row);
   if (principal.kind === 'key') {
     if (principal.sid !== site.sid) return errorResponse('forbidden', 'Key is for another site', 403);
-    return site;
+    return { site, principal };
   }
-  if (principal.role === 'owner') return site;
+  if (principal.role === 'owner') return { site, principal };
   const member = await env.CORE.prepare(
     'SELECT role FROM site_members WHERE sid = ? AND user_id = ?'
-  ).bind(site.sid, principal.userId).first();
+  ).bind(site.sid, principal.userId).first<{ role: string }>();
   if (!member) return errorResponse('forbidden', 'No access to this site', 403);
-  return site;
+  if (member.role === 'owner') return { site, principal: { ...principal, role: 'owner', siteOwner: true } };
+  return { site, principal };
 }
 
 export function cookieName(): string {

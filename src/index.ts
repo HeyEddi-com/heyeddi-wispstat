@@ -9,7 +9,7 @@ import { handleCollector } from './collector';
 import { handleAttribution } from './collector/attribution';
 import { handleVisitToken } from './collector/token';
 import { handleForget } from './collector/forget';
-import { handleClaim, handleLogin, handleLogout } from './auth/local';
+import { handleClaim, handleInvite, handleLogin, handleLogout } from './auth/local';
 import { getConfig } from '../wispstat.config';
 import { registerApi } from './api/routes';
 import { handleServerEvent } from './api/server-events';
@@ -74,6 +74,14 @@ app.post('/auth/claim', async (c) => {
 
 app.post('/auth/login', async (c) => {
   return handleLogin(c.req.raw, c.env);
+});
+
+app.post('/auth/invite', async (c) => {
+  return handleInvite(c.req.raw, c.env);
+});
+
+app.get('/auth/invite/:token', async (c) => {
+  return handleInvite(c.req.raw, c.env, c.req.param('token'));
 });
 
 app.post('/auth/logout', async (c) => {

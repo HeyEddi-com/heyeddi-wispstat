@@ -16,7 +16,7 @@ import {
   assertScope,
   assertOwner,
   isResponse,
-  loadSite,
+  loadSiteAs,
   mapSite,
   requirePrincipal,
   type Principal,
@@ -40,6 +40,7 @@ import { listVisits, parseVisitFilters, visitSpan, visitTimeline } from './visit
 import { landing, movers } from './movers';
 import { isHttpsUrl } from '../lib/utils';
 import { deleteSite } from './delete-site';
+import { createInvite, removePendingUser } from '../auth/invite';
 import { anomalies } from './anomaly';
 import { scrollAttention } from './attention';
 import { heatmapForRange, parseHeatQuery } from './heatmap';
@@ -74,9 +75,8 @@ async function open(request: Request, env: Env): Promise<{ principal: Principal 
 async function openSite(request: Request, env: Env, siteRef: string): Promise<{ principal: Principal; site: Site } | Response> {
   const opened = await open(request, env);
   if (opened instanceof Response) return opened;
-  const site = await loadSite(env, opened.principal, siteRef);
-  if (isResponse(site)) return site;
-  return { principal: opened.principal, site };
+  const scoped = await loadSiteAs(env, opened.principal, siteRef);
+  return scoped;
 }
 
 function rangeFor(request: Request, site: Site): Range | Response {
@@ -287,7 +287,7 @@ export function registerApi(app: App): void {
     if (opened instanceof Response) return opened;
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
-    if (opened.principal.kind !== 'user') return errorResponse('forbidden', 'Only a signed-in owner can delete a site', 403);
+    if (opened.principal.kind !== 'user' || opened.principal.siteOwner) return errorResponse('forbidden', 'Only an account owner can delete a site', 403);
     const body = await c.req.json<{ confirm?: unknown }>().catch(() => ({} as { confirm?: unknown }));
     const domains = JSON.parse(opened.site.domains || '[]') as string[];
     const confirm = typeof body.confirm === 'string' ? body.confirm.trim().toLowerCase() : '';
@@ -590,24 +590,58 @@ export function registerApi(app: App): void {
     return json(c.req.raw, opened.principal, { revoked: true });
   });
 
+  app.get('/api/v1/sites/:site/members', async (c) => {
+    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
+    if (opened instanceof Response) return opened;
+    const denied = assertOwner(opened.principal);
+    if (denied) return denied;
+    const rows = await c.env.CORE.prepare(`
+      SELECT u.email AS email, m.role AS role, (u.pw_hash IS NULL) AS pending
+      FROM site_members m JOIN users u ON u.user_id = m.user_id
+      WHERE m.sid = ? ORDER BY u.email
+    `).bind(opened.site.sid).all<{ email: string; role: string; pending: number }>();
+    return json(c.req.raw, opened.principal, { data: rows.results.map((row) => ({ ...row, pending: Boolean(row.pending) })) });
+  });
+
   app.put('/api/v1/sites/:site/members', async (c) => {
     const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
     if (opened instanceof Response) return opened;
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
-    const body = await c.req.json<{ email?: string; role?: string; remove?: boolean }>();
-    if (body.role !== 'owner' && body.role !== 'viewer') return errorResponse('invalid_role', 'Role must be owner or viewer', 400);
-    const user = await c.env.CORE.prepare('SELECT user_id FROM users WHERE email = ?').bind(body.email || '').first<{ user_id: string }>();
-    if (!user) return errorResponse('not_found', 'No user with that email', 404);
-    if (body.remove) {
+    const body = await c.req.json<{ email?: unknown; role?: unknown; remove?: unknown }>().catch(() => ({} as { email?: unknown; role?: unknown; remove?: unknown }));
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 254) return errorResponse('invalid_email', 'Enter a valid email address', 400);
+    if (body.remove !== true && body.role !== 'owner' && body.role !== 'viewer') return errorResponse('invalid_role', 'Role must be owner or viewer', 400);
+    const user = await c.env.CORE.prepare('SELECT user_id, pw_hash FROM users WHERE lower(email) = ?').bind(email).first<{ user_id: string; pw_hash: string | null }>();
+
+    if (body.remove === true) {
+      if (!user) return errorResponse('not_found', 'No user with that email', 404);
       await c.env.CORE.prepare('DELETE FROM site_members WHERE sid = ? AND user_id = ?').bind(opened.site.sid, user.user_id).run();
+      // A person who was invited, never set a password and belongs nowhere else is removed entirely.
+      if (!user.pw_hash) await removePendingUser(c.env, user.user_id);
       return json(c.req.raw, opened.principal, { removed: true });
+    }
+
+    const role = body.role as 'owner' | 'viewer';
+    const now = Math.floor(Date.now() / 1000);
+    let userId = user?.user_id;
+    let invite: { url: string; expires_at: number } | undefined;
+    if (!userId) {
+      userId = `local:${generateToken(9)}`;
+      await c.env.CORE.prepare(`
+        INSERT INTO users (user_id, provider, email, pw_hash, role, created_at) VALUES (?, 'local', ?, NULL, 'viewer', ?)
+      `).bind(userId, email, now).run();
+    }
+    // A pending person gets a fresh link each time the owner saves them again.
+    if (!user || !user.pw_hash) {
+      const issued = await createInvite(c.env, userId, now);
+      invite = { url: `${new URL(c.req.url).origin}/invite/${issued.token}`, expires_at: issued.expiresAt };
     }
     await c.env.CORE.prepare(`
       INSERT INTO site_members (sid, user_id, role) VALUES (?, ?, ?)
       ON CONFLICT(sid, user_id) DO UPDATE SET role = excluded.role
-    `).bind(opened.site.sid, user.user_id, body.role).run();
-    return json(c.req.raw, opened.principal, { user_id: user.user_id, role: body.role });
+    `).bind(opened.site.sid, userId, role).run();
+    return json(c.req.raw, opened.principal, { user_id: userId, role, ...(invite ? { invite } : {}) });
   });
 
   app.get('/api/v1/sites/:site/utm-links', async (c) => {

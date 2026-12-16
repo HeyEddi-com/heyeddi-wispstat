@@ -26,6 +26,7 @@ Order is by user pain first, then cost. Each item names what "done" means and th
 - WS-20: branch `feat/attention-signals` (busy long pages where under 20% of views reach 50% scroll, on Summary, each linked to its heatmap; closed days only).
 - WS-18, WS-19: branch `feat/anomaly-callouts` (unusual days with the referrers behind them; weekly digest with week-over-week figures, top referrer change, anomaly and a per-site webhook). Digest email is not built: it needs a mail provider.
 - WS-25, 34, 35: branch `fix/small-fixes` (site delete with typed domain, MCP tools and `level` fix, input checks, https-only consent pepper). WS-35a was already fixed (`dropPartition` drops `idem_*`) and WS-35c shipped with the digest change.
+- WS-24: branch `feat/teams` (invite by email with a one-time set-password link, case-insensitive emails, site-level owner, members list; migration 0010).
 - The marketing site moved to its own repo, `wispstat-marketing`: branch `chore/marketing-split-docs`.
 
 ## P0: Data you can trust
