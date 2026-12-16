@@ -27,7 +27,8 @@ export function useRange() {
   }
 
   function clearFilter() {
-    const { filter: _drop, ...rest } = route.query;
+    const rest = { ...route.query };
+    delete rest.filter;
     router.push({ query: rest });
   }
 

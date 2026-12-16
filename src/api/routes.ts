@@ -2,6 +2,8 @@
  * /api/v1 read and admin routes.
  */
 
+import { json, open, openSite, rangeFor } from './route-kit';
+import { registerGoalRoutes } from './goal-routes';
 import { parseSegment, segmentBreakdown, segmentSources, segmentSummary, segmentTimeseries } from './segment';
 import type { Hono } from 'hono';
 import type { Env, Site } from '../lib/types';
@@ -13,14 +15,8 @@ import {
   sha256,
 } from '../lib/utils';
 import {
-  assertCsrf,
-  assertScope,
   assertOwner,
-  isResponse,
-  loadSiteAs,
   mapSite,
-  requirePrincipal,
-  type Principal,
 } from './access';
 import {
   breakdown,
@@ -34,7 +30,6 @@ import {
   sources,
   timeseries,
   toCsv,
-  type Range,
 } from './queries';
 import { hostMatchesAnyDomain, resolveSiteDomain } from '../lib/domains';
 import { listVisits, parseVisitFilters, visitSpan, visitTimeline } from './visits';
@@ -49,40 +44,6 @@ import { deleteFunnel, funnelReports, fxTable, listFunnels, retentionReport, sav
 import { properties, utmArgs, utmLinksWithTraffic } from './utm';
 
 type App = Hono<{ Bindings: Env }>;
-
-function json(request: Request, principal: Principal, body: unknown, status = 200, _ttl?: number): Response {
-  // Never cache authenticated JSON — browser private max-age made logout look like a no-op on refresh.
-  const headers: Record<string, string> = {
-    Vary: 'Origin, Cookie, Authorization, X-WS-Key, X-WS-Service',
-    'Cache-Control': 'private, no-store',
-  };
-  const origin = request.headers.get('origin');
-  if (origin && (principal.kind === 'key' || origin === new URL(request.url).origin)) {
-    headers['Access-Control-Allow-Origin'] = origin;
-  }
-  return Response.json(body, { status, headers });
-}
-
-async function open(request: Request, env: Env): Promise<{ principal: Principal } | Response> {
-  const principal = await requirePrincipal(request, env);
-  if (isResponse(principal)) return principal;
-  const csrf = assertCsrf(request, principal);
-  if (csrf) return csrf;
-  const scope = assertScope(request, principal);
-  if (scope) return scope;
-  return { principal };
-}
-
-async function openSite(request: Request, env: Env, siteRef: string): Promise<{ principal: Principal; site: Site } | Response> {
-  const opened = await open(request, env);
-  if (opened instanceof Response) return opened;
-  const scoped = await loadSiteAs(env, opened.principal, siteRef);
-  return scoped;
-}
-
-function rangeFor(request: Request, site: Site): Range | Response {
-  return resolveRange(new URL(request.url), site.tz);
-}
 
 function validTz(tz: string): boolean {
   try {
@@ -120,6 +81,7 @@ function cleanOrigins(value: unknown): string[] | null {
 }
 
 export function registerApi(app: App): void {
+  registerGoalRoutes(app);
   app.options('/api/v1/*', (c) => {
     const origin = c.req.header('origin') || '';
     return new Response(null, {
@@ -450,82 +412,6 @@ export function registerApi(app: App): void {
       return json(c.req.raw, opened.principal, { ...envelope(opened.site, range, out.rows, null, 60), filter: out.filter }, 200, 60);
     }
     const data = await sources(c.env, opened.site, range, url.searchParams.get('level') || 'channel', goal ? Number(goal) : null);
-    if (data instanceof Response) return data;
-    return json(c.req.raw, opened.principal, envelope(opened.site, range, data, null, 60), 200, 60);
-  });
-
-  app.get('/api/v1/sites/:site/goals', async (c) => {
-    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
-    if (opened instanceof Response) return opened;
-    const rows = await c.env.CORE.prepare(
-      'SELECT goal_id, name, kind, match_type, pattern, active, created_at FROM goals WHERE sid = ? ORDER BY name'
-    ).bind(opened.site.sid).all();
-    return json(c.req.raw, opened.principal, { data: rows.results });
-  });
-
-  app.post('/api/v1/sites/:site/goals', async (c) => {
-    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
-    if (opened instanceof Response) return opened;
-    const denied = assertOwner(opened.principal);
-    if (denied) return denied;
-    const body = await c.req.json<{ name?: string; kind?: string; match_type?: string; pattern?: string }>();
-    if (typeof body.name !== 'string' || typeof body.pattern !== 'string' || !body.name.trim() || !body.pattern.trim()) {
-      return errorResponse('invalid_goal', 'Name and pattern are required', 400);
-    }
-    if (body.name.length > 100 || body.pattern.length > 200) return errorResponse('invalid_goal', 'Name or pattern is too long', 400);
-    if (body.kind !== 'event' && body.kind !== 'path') return errorResponse('invalid_goal', 'Kind must be event or path', 400);
-    if (body.match_type !== 'exact' && body.match_type !== 'prefix') return errorResponse('invalid_goal', 'Match must be exact or prefix', 400);
-    const now = Math.floor(Date.now() / 1000);
-    const result = await c.env.CORE.prepare(`
-      INSERT INTO goals (sid, name, kind, match_type, pattern, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).bind(opened.site.sid, body.name, body.kind, body.match_type, body.pattern, now).run();
-    return json(c.req.raw, opened.principal, { goal_id: result.meta.last_row_id }, 201);
-  });
-
-  app.patch('/api/v1/sites/:site/goals/:id', async (c) => {
-    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
-    if (opened instanceof Response) return opened;
-    const denied = assertOwner(opened.principal);
-    if (denied) return denied;
-    const body = await c.req.json<{ name?: unknown; active?: unknown; pattern?: unknown }>();
-    const text = (value: unknown, max: number) => value === undefined ? true : typeof value === 'string' && value.trim().length > 0 && value.length <= max;
-    if (!text(body.name, 100) || !text(body.pattern, 200) || (body.active !== undefined && typeof body.active !== 'boolean')) {
-      return errorResponse('invalid_goal', 'Name, pattern and active must be a non-empty string (name up to 100, pattern up to 200) and a boolean', 400);
-    }
-    await c.env.CORE.prepare(`
-      UPDATE goals SET
-        name = COALESCE(?, name),
-        pattern = COALESCE(?, pattern),
-        active = COALESCE(?, active)
-      WHERE goal_id = ? AND sid = ?
-    `).bind(
-      (body.name as string | undefined) ?? null,
-      (body.pattern as string | undefined) ?? null,
-      typeof body.active === 'boolean' ? (body.active ? 1 : 0) : null,
-      Number(c.req.param('id')),
-      opened.site.sid
-    ).run();
-    return json(c.req.raw, opened.principal, { updated: true });
-  });
-
-  app.delete('/api/v1/sites/:site/goals/:id', async (c) => {
-    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
-    if (opened instanceof Response) return opened;
-    const denied = assertOwner(opened.principal);
-    if (denied) return denied;
-    await c.env.CORE.prepare('DELETE FROM goals WHERE goal_id = ? AND sid = ?')
-      .bind(Number(c.req.param('id')), opened.site.sid).run();
-    return json(c.req.raw, opened.principal, { deleted: true });
-  });
-
-  app.get('/api/v1/sites/:site/goals/:id/conversions', async (c) => {
-    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
-    if (opened instanceof Response) return opened;
-    const range = rangeFor(c.req.raw, opened.site);
-    if (range instanceof Response) return range;
-    const level = new URL(c.req.url).searchParams.get('by') || 'channel';
-    const data = await sources(c.env, opened.site, range, level === 'campaign' ? 'campaign' : level === 'source' ? 'source' : 'channel', Number(c.req.param('id')));
     if (data instanceof Response) return data;
     return json(c.req.raw, opened.principal, envelope(opened.site, range, data, null, 60), 200, 60);
   });
