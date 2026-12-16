@@ -62,8 +62,9 @@
       <p v-else class="muted">No share links yet.</p>
     </section>
 
-    <form class="card" @submit.prevent="createKey">
+    <form id="api-keys" class="card" @submit.prevent="createKey">
       <h2>API keys</h2>
+      <p class="hint">A read key lets an agent or script read this site (for the MCP, see mcp/README.md). A server key sends server events. The key is shown once, when you create it.</p>
       <label>Label <input v-model="keyLabel" /></label>
       <label>Kind
         <select v-model="keyKind"><option value="read">read</option><option value="server">server (S2S)</option></select>

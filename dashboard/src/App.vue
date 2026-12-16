@@ -10,6 +10,7 @@
       </div>
       <nav>
         <router-link to="/">Overview</router-link>
+        <router-link v-if="authed" to="/account">API keys</router-link>
         <router-link to="/docs">Docs</router-link>
         <router-link v-if="!authed" to="/login">Sign in</router-link>
         <button v-else type="button" class="link" @click="logout">Sign out</button>

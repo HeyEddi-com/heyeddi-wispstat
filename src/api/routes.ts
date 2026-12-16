@@ -4,6 +4,7 @@
 
 import { json, open, openSite, rangeFor } from './route-kit';
 import { registerGoalRoutes } from './goal-routes';
+import { registerAccountRoutes } from './account-routes';
 import { parseSegment, segmentBreakdown, segmentSources, segmentSummary, segmentTimeseries } from './segment';
 import type { Hono } from 'hono';
 import type { Env, Site } from '../lib/types';
@@ -82,6 +83,7 @@ function cleanOrigins(value: unknown): string[] | null {
 
 export function registerApi(app: App): void {
   registerGoalRoutes(app);
+  registerAccountRoutes(app);
   app.options('/api/v1/*', (c) => {
     const origin = c.req.header('origin') || '';
     return new Response(null, {

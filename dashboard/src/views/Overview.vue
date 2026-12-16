@@ -61,6 +61,10 @@
           </dl>
           <Spark :values="site.sparkline" :label="`Visitors per day for ${site.name}`" />
         </router-link>
+        <p class="site-actions">
+          <router-link :to="linkTo(`/sites/${site.site_id}/settings`)">Settings</router-link>
+          <router-link :to="{ path: `/sites/${site.site_id}/settings`, hash: '#api-keys' }">Site API keys</router-link>
+        </p>
       </article>
     </div>
     <p v-else-if="!loaded && !error" class="hint" role="status">Loading…</p>
@@ -177,6 +181,8 @@ onMounted(load);
 </script>
 
 <style scoped>
+.site-actions { display: flex; gap: 1rem; margin: 0.75rem 0 0; }
+.site-actions a { color: var(--app-link); }
 .kicker {
   margin: 0 0 0.25rem;
   font-size: 0.72rem;
