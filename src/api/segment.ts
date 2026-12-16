@@ -102,6 +102,7 @@ async function dayTotals(env: Env, sid: number, seg: Segment, table: { ev: strin
   };
 }
 
+/** Visitors are summed over days like the rollups do: the visitor hash changes every day, so a person on two days counts twice by design. */
 export async function segmentSummary(env: Env, site: Site, range: Range, seg: Segment) {
   const days = await rawDays(env, range);
   const sum = { pv: 0, events: 0, visitors: 0, conversions: 0, value_x100: 0 };
