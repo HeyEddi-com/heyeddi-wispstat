@@ -239,18 +239,18 @@ export async function visitTimeline(
     return { day, vh, session_index: 0, timeline: [] as TimelineItem[], meta: null };
   }
 
-  // A visitor hash is hex bytes. Comparing the blob directly avoids running hex() on every row.
+  // A visitor hash is hex bytes. Binding the blob directly avoids running hex() on every row.
   if (!/^(?:[0-9a-f]{2}){1,32}$/i.test(vh)) {
     return { day, vh, session_index: 0, timeline: [] as TimelineItem[], meta: null };
   }
-  const vhBlob = `x'${vh.toLowerCase()}'`;
+  const vhBytes = Uint8Array.from(vh.match(/../g)!.map((pair) => parseInt(pair, 16))).buffer;
   const rows = await env.INGEST.prepare(`
     SELECT ts, k, name, path
     FROM ${ev}
-    WHERE sid = ? AND vh = ${vhBlob}
+    WHERE sid = ? AND vh = ?
     ORDER BY ts, id
     LIMIT ?
-  `).bind(site.sid, MAX_EVENTS).all<{
+  `).bind(site.sid, vhBytes, MAX_EVENTS).all<{
     ts: number;
     k: number;
     name: string | null;
@@ -271,8 +271,8 @@ export async function visitTimeline(
   const meta = await env.INGEST.prepare(`
     SELECT channel, source, medium, campaign, ref_host, entry_path, country, lang, device, browser, os
     FROM ${vis}
-    WHERE sid = ? AND vh = ${vhBlob}
-  `).bind(site.sid).first();
+    WHERE sid = ? AND vh = ?
+  `).bind(site.sid, vhBytes).first();
 
   return {
     day,

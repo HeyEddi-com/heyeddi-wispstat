@@ -146,7 +146,7 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Context:** WS-35d: visitTimeline ran hex(vh) = ? over the whole partition. An index on ev(sid, vh) would speed it up.
 
-**Decision:** The query now binds the visitor hash as a blob literal after checking it is hex. No index is added because D1 bills every index entry as a row written, and ev takes a write per beacon on the free plan.
+**Decision:** The query now binds the visitor hash as a blob after checking it is hex. No index is added because D1 bills every index entry as a row written, and ev takes a write per beacon on the free plan.
 
 **Consequences:** The lookup still scans a partition of about 3 days, but without hex() per row. Revisit if a timeline lookup gets slow.
 
