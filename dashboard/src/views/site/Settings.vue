@@ -85,12 +85,18 @@
       </label>
       <button type="submit">Save member</button>
     </form>
+    <form v-if="site" class="card danger" @submit.prevent="removeSite">
+      <h2>Delete this site</h2>
+      <p class="hint">Removes the site, its keys, goals, reports and raw events. This cannot be undone. Type <strong>{{ domainText }}</strong> to confirm.</p>
+      <label>Domain <input v-model="deleteConfirm" autocomplete="off" :placeholder="domainText" /></label>
+      <button type="submit" :disabled="deleteConfirm.trim().toLowerCase() !== domainText.toLowerCase()">Delete site</button>
+    </form>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ApiError, api } from '../../lib/api';
 import { timezoneOptions } from '../../lib/timezones';
 
@@ -112,6 +118,8 @@ interface SiteRow {
 }
 
 const route = useRoute();
+const router = useRouter();
+const deleteConfirm = ref('');
 const site = ref<SiteRow | null>(null);
 const domainText = ref('');
 const digestWebhook = ref('');
@@ -185,6 +193,20 @@ async function save() {
     await load();
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not save';
+  }
+}
+
+async function removeSite() {
+  if (!site.value) return;
+  error.value = '';
+  try {
+    await api(`/api/v1/sites/${site.value.site_id}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ confirm: deleteConfirm.value.trim() }),
+    });
+    await router.push('/');
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not delete the site';
   }
 }
 
@@ -270,6 +292,8 @@ onMounted(load);
 </script>
 
 <style scoped>
+.danger { border-color: var(--app-danger); }
+.danger h2 { color: var(--app-danger); }
 .hint {
   color: var(--app-text-muted);
   margin: 0 0 0.75rem;

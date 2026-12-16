@@ -64,17 +64,22 @@ export async function handleCollector(request: Request, env: Env, ctx?: Pick<Exe
     return errorResponse('invalid_json', 'Invalid JSON', 400);
   }
   
-  if (!payload.s || !isValidSiteId(payload.s)) {
+  if (!payload || typeof payload !== 'object' || typeof payload.s !== 'string' || !isValidSiteId(payload.s)) {
     return errorResponse('invalid_site_id', 'Invalid site_id', 400);
   }
   
-  if (!payload.p || !payload.p.startsWith('/')) {
+  if (typeof payload.p !== 'string' || !payload.p.startsWith('/')) {
     return errorResponse('invalid_path', 'Path must start with /', 400);
   }
   
   if (payload.k !== 'pv' && payload.k !== 'ev') {
     return errorResponse('invalid_kind', 'Kind must be pv or ev', 400);
   }
+  // Optional fields of the wrong type are dropped instead of reaching string helpers.
+  for (const key of ['r', 'l', 'n', 'cid', 'us', 'um', 'uc', 'ut', 'ux', 'rf'] as const) {
+    if (payload[key] !== undefined && typeof payload[key] !== 'string') delete payload[key];
+  }
+  if (payload.v !== undefined && typeof payload.v !== 'number') delete payload.v;
   
   // 3. Site lookup (cached)
   const site = await getSiteCached(env, payload.s);
@@ -217,8 +222,8 @@ export async function handleCollector(request: Request, env: Env, ctx?: Pick<Exe
 
       await env.INGEST.batch(writes);
 
-      if (site.consent_mode && isValidCid(payload.cid)) {
-        const pepper = config.sessionSecret || config.setupToken;
+      if (site.consent_mode && isValidCid(payload.cid) && config.sessionSecret) {
+        const pepper = config.sessionSecret;
         const cidHash = await hashCid(pepper, site.sid, payload.cid);
         const cidHex = Array.from(cidHash).map((b) => b.toString(16).padStart(2, '0')).join('');
         await env.CORE.prepare(`

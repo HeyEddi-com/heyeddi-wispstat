@@ -239,36 +239,24 @@ export async function visitTimeline(
     return { day, vh, session_index: 0, timeline: [] as TimelineItem[], meta: null };
   }
 
+  // A visitor hash is hex bytes. Binding the blob directly avoids running hex() on every row.
+  if (!/^(?:[0-9a-f]{2}){1,32}$/i.test(vh)) {
+    return { day, vh, session_index: 0, timeline: [] as TimelineItem[], meta: null };
+  }
+  const vhBytes = Uint8Array.from(vh.match(/../g)!.map((pair) => parseInt(pair, 16))).buffer;
   const rows = await env.INGEST.prepare(`
     SELECT ts, k, name, path
     FROM ${ev}
-    WHERE sid = ? AND hex(vh) = ?
+    WHERE sid = ? AND vh = ?
     ORDER BY ts, id
     LIMIT ?
-  `).bind(site.sid, vh.toUpperCase(), MAX_EVENTS).all<{
+  `).bind(site.sid, vhBytes, MAX_EVENTS).all<{
     ts: number;
     k: number;
     name: string | null;
     path: string;
   }>();
-
-  // SQLite hex() is uppercase; also try lowercase bind via OR
-  let list = rows.results;
-  if (list.length === 0) {
-    const again = await env.INGEST.prepare(`
-      SELECT ts, k, name, path
-      FROM ${ev}
-      WHERE sid = ? AND lower(hex(vh)) = ?
-      ORDER BY ts, id
-      LIMIT ?
-    `).bind(site.sid, vh.toLowerCase(), MAX_EVENTS).all<{
-      ts: number;
-      k: number;
-      name: string | null;
-      path: string;
-    }>();
-    list = again.results;
-  }
+  const list = rows.results;
 
   const sessions = splitSessions(list);
   const idx = sessionIndex == null ? 0 : Math.min(Math.max(0, sessionIndex), Math.max(0, sessions.length - 1));
@@ -283,8 +271,8 @@ export async function visitTimeline(
   const meta = await env.INGEST.prepare(`
     SELECT channel, source, medium, campaign, ref_host, entry_path, country, lang, device, browser, os
     FROM ${vis}
-    WHERE sid = ? AND lower(hex(vh)) = ?
-  `).bind(site.sid, vh.toLowerCase()).first();
+    WHERE sid = ? AND vh = ?
+  `).bind(site.sid, vhBytes).first();
 
   return {
     day,

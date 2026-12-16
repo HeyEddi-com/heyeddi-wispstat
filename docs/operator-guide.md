@@ -104,6 +104,10 @@ Summary lists **Unusual days**: days more than 30% away from the average of the 
 
 Summary also lists **Pages readers leave early**: pages with at least 50 views in the range where fewer than 20% of views reach 50% scroll. Short pages that fit the window send no scroll event and are never flagged. Each row links to its heatmap. Both lists read closed days only, so today is left out.
 
+## Delete a site
+
+Site → Settings → **Delete this site**. Type the domain to confirm. This removes the site, its keys, goals, rollups and raw events from the Worker's databases. Backups in R2 keep their copy until they age out. Only a signed-in owner can do it: API keys cannot.
+
 ## MCP (agents)
 
 Point Cursor (or any MCP client) at `mcp/src/index.js` with:
