@@ -220,3 +220,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Filtered ranges beyond the raw window are partial. A later phase needs 2-D rollups, which cost extra D1 rows written per day.
 
+### 2026-12-16: Worker served on hey.heyeddi.com
+
+**Type:** decision
+
+**Context:** WS-38 wanted a first-party host that ad blockers do not match.
+
+**Decision:** Custom domain hey.heyeddi.com through a routes block with custom_domain = true. workers.dev stays on. setup.mjs strips the block for forks.
+
+**Consequences:** Logins on each host are separate sessions. To move HeyEddi sites to the new host, change their snippet.
+

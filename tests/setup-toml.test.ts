@@ -25,4 +25,11 @@ describe('WS-32 setup patches wrangler.toml', () => {
     expect(off).not.toMatch(/^\[\[r2_buckets\]\]/m);
     expect(patchWranglerToml(off, { ...ids, enableR2: false })).toBe(off);
   });
+
+  it('drops the HeyEddi demo custom domain so a fork can deploy', () => {
+    expect(tomlText).toContain('hey.heyeddi.com');
+    const out = patchWranglerToml(tomlText, ids);
+    expect(out).not.toContain('heyeddi.com"');
+    expect(out).not.toContain('[[routes]]');
+  });
 });
