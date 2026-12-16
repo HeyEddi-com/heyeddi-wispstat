@@ -8,11 +8,7 @@
     </div>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="revealed" class="ok" role="status">
-      Copy this key now. It is not shown again.
-      <code class="secret">{{ revealed }}</code>
-      <button type="button" class="secondary" @click="copy(revealed)">Copy</button>
-    </p>
+    <KeyModal :value="revealed" title="Your new account key" @close="revealed = ''" />
 
     <form class="card" @submit.prevent="create">
       <h2>Account keys</h2>
@@ -50,6 +46,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import KeyModal from '../components/KeyModal.vue';
 import { ApiError, api } from '../lib/api';
 
 interface KeyRow { key_id: string; label: string | null; last_used_day: string | null; revoked_at: number | null }
@@ -107,9 +104,6 @@ async function revoke(id: string) {
   }
 }
 
-async function copy(text: string) {
-  await navigator.clipboard.writeText(text);
-}
 
 onMounted(load);
 </script>
@@ -117,6 +111,5 @@ onMounted(load);
 <style scoped>
 .keys { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
 .keys li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
-.secret { display: block; margin: 0.5rem 0; overflow-wrap: anywhere; }
 pre { overflow-x: auto; }
 </style>

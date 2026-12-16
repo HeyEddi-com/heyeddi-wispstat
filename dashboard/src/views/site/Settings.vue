@@ -1,7 +1,7 @@
 <template>
   <div>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="revealed" class="ok">Copy this key now. It will not be shown again: {{ revealed }}</p>
+    <KeyModal :value="revealed" title="Your new key" @close="revealed = ''" />
     <form v-if="site" class="card" @submit.prevent="save">
       <h2>Site</h2>
       <p>Site ID: {{ site.site_id }}</p>
@@ -111,6 +111,7 @@
 </template>
 
 <script setup lang="ts">
+import KeyModal from '../../components/KeyModal.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError, api } from '../../lib/api';
