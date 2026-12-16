@@ -11,3 +11,8 @@ declare module '*.ts?raw' {
 declare module 'cloudflare:test' {
   export const env: import('../src/lib/types').Env;
 }
+
+declare module '*.toml?raw' {
+  const value: string;
+  export default value;
+}

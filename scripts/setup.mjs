@@ -8,6 +8,7 @@ import { execSync } from 'child_process';
 import { randomBytes } from 'crypto';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { createInterface } from 'readline';
+import { patchWranglerToml as patchToml } from './lib/wrangler-toml.mjs';
 
 const WRANGLER = 'npx wrangler';
 const SKIP_DEPLOY = process.argv.includes('--no-deploy');
@@ -155,45 +156,8 @@ function ensureR2(bucket) {
   return false;
 }
 
-function patchWranglerToml({ coreId, ingestId, kvId, coreDatabaseIdVar, enableR2 }) {
-  let toml = readFileSync('wrangler.toml', 'utf-8');
-
-  toml = toml.replace(
-    /database_name = "wispstat-core"\ndatabase_id = "[^"]+"/,
-    `database_name = "wispstat-core"\ndatabase_id = "${coreId}"`
-  );
-  toml = toml.replace(
-    /database_name = "wispstat-ingest"\ndatabase_id = "[^"]+"/,
-    `database_name = "wispstat-ingest"\ndatabase_id = "${ingestId}"`
-  );
-  toml = toml.replace(
-    /binding = "SALTS"\nid = "[^"]+"/,
-    `binding = "SALTS"\nid = "${kvId}"`
-  );
-
-  if (enableR2) {
-    toml = toml.replace(
-      /#?\[\[r2_buckets\]\]\n#?binding = "BACKUPS"\n#?bucket_name = "wispstat-backups"\n#?[^\n]*/,
-      `[[r2_buckets]]\nbinding = "BACKUPS"\nbucket_name = "wispstat-backups"`
-    );
-  } else {
-    toml = toml.replace(
-      /\[\[r2_buckets\]\]\nbinding = "BACKUPS"\nbucket_name = "wispstat-backups"\n[^\n]*/,
-      `# [[r2_buckets]]\n# binding = "BACKUPS"\n# bucket_name = "wispstat-backups"\n# Optional: enable after: npx wrangler r2 bucket create wispstat-backups`
-    );
-  }
-
-  if (coreDatabaseIdVar) {
-    if (/D1_CORE_DATABASE_ID\s*=/.test(toml)) {
-      toml = toml.replace(/D1_CORE_DATABASE_ID\s*=\s*"[^"]*"/, `D1_CORE_DATABASE_ID = "${coreId}"`);
-    } else if (/\[vars\]/.test(toml)) {
-      toml = toml.replace(
-        /(\[vars\]\n)/,
-        `$1D1_CORE_DATABASE_ID = "${coreId}"\n`
-      );
-    }
-  }
-
+function patchWranglerToml(options) {
+  const toml = patchToml(readFileSync('wrangler.toml', 'utf-8'), options);
   writeFileSync('wrangler.toml', toml);
   console.log('wrangler.toml updated with resource IDs');
 }

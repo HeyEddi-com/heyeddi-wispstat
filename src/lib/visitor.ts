@@ -73,12 +73,13 @@ export interface UAInfo {
 export function parseUserAgent(ua: string): UAInfo {
   const lower = ua.toLowerCase();
   
-  // Device
+  // Device. Tablets come first: an iPad agent also says "Mobile", and an Android tablet
+  // is an Android agent without "Mobile".
   let device = 'desktop';
-  if (/mobile|android|iphone|ipod|blackberry|iemobile|opera mini/i.test(ua)) {
-    device = 'mobile';
-  } else if (/tablet|ipad/i.test(ua)) {
+  if (/tablet|ipad/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua))) {
     device = 'tablet';
+  } else if (/mobile|android|iphone|ipod|blackberry|iemobile|opera mini/i.test(ua)) {
+    device = 'mobile';
   }
   
   // Browser (order matters)
@@ -96,17 +97,18 @@ export function parseUserAgent(ua: string): UAInfo {
   }
   
   // OS
+  // Android and iOS agents also say "Linux" and "Mac OS X", so they are checked first.
   let os = 'other';
-  if (/windows/i.test(ua)) {
+  if (/android/i.test(ua)) {
+    os = 'android';
+  } else if (/iphone|ipad|ipod/i.test(ua)) {
+    os = 'ios';
+  } else if (/windows/i.test(ua)) {
     os = 'windows';
   } else if (/mac os x|macos/i.test(ua)) {
     os = 'macos';
   } else if (/linux/i.test(ua)) {
     os = 'linux';
-  } else if (/android/i.test(ua)) {
-    os = 'android';
-  } else if (/iphone|ipad|ipod/i.test(ua)) {
-    os = 'ios';
   }
   
   return { device, browser, os };

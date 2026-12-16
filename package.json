@@ -7,7 +7,7 @@
   "description": "HeyEddi Wispstat - Privacy-first, cookie-free web analytics running on Cloudflare Workers + D1 + KV",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler d1 migrations apply CORE --remote && wrangler d1 migrations apply INGEST --remote && wrangler deploy",
+    "deploy": "npm run build && wrangler d1 migrations apply CORE --remote && wrangler d1 migrations apply INGEST --remote && wrangler deploy",
     "build": "npm run build:dashboard && npm run build:tracker",
     "build:dashboard": "cd dashboard && npm run build",
     "build:tracker": "cd tracker && npm run build && npm run build:consent",
@@ -22,7 +22,9 @@
     "smoke:mcp": "node scripts/smoke-mcp.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "predeploy": "node scripts/predeploy.mjs",
-    "owner:reset": "node scripts/owner-reset.mjs"
+    "owner:reset": "node scripts/owner-reset.mjs",
+    "typecheck:dashboard": "cd dashboard && npm run typecheck",
+    "check:tracker-size": "node scripts/check-tracker-size.mjs"
   },
   "dependencies": {
     "hono": "^4.6.3"

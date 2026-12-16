@@ -19,8 +19,11 @@ function run(label, command, args) {
 }
 
 run('typecheck', 'npm', ['run', 'typecheck']);
+run('lint', 'npm', ['run', 'lint']);
+run('dashboard typecheck', 'npm', ['run', 'typecheck:dashboard']);
 run('tests', 'npm', ['test']);
 run('build', 'npm', ['run', 'build']);
+run('tracker size', 'npm', ['run', 'check:tracker-size']);
 
 if (!skipSecrets) {
   run('secrets', 'npm', ['run', 'check:secrets']);

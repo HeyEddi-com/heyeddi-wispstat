@@ -32,7 +32,7 @@ export async function handleForget(request: Request, env: Env): Promise<Response
     return errorResponse('invalid_json', 'Invalid JSON', 400);
   }
 
-  if (!body.s || !isValidSiteId(body.s) || !isValidCid(body.cid)) {
+  if (!body || typeof body !== 'object' || typeof body.s !== 'string' || !isValidSiteId(body.s) || !isValidCid(body.cid)) {
     return errorResponse('invalid_request', 'site_id and cid required', 400);
   }
 

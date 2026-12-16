@@ -17,49 +17,33 @@ Privacy-first, cookie-free web analytics running entirely on Cloudflare (Workers
 
 ## Quick Start
 
-### Deploy to Cloudflare (Recommended)
+### Manual setup (tested path)
 
-1. Click the Deploy button:
-   ```
-   https://deploy.workers.cloudflare.com/?url=https://github.com/HeyEddi-com/heyeddi-wispstat
-   ```
-
-2. Cloudflare will:
-   - Clone the repo
-   - Create D1 databases, KV namespace
-   - Run migrations
-   - Deploy the Worker
-
-3. Set secrets in the Cloudflare dashboard (all three are required):
-   - `SETUP_TOKEN`: A random token (≥32 characters) for first-run claim
-   - `SESSION_SECRET`: A random value for login sessions
-   - `TOKEN_KEY`: A random value for server-to-server visit tokens
-
-4. Visit your Worker URL and claim the instance with your setup token
-
-### Manual Setup
-
-Requirements: Node.js 18+, a Cloudflare account
+Requirements: Node.js 20 or newer, and a Cloudflare account you are signed in to with `npx wrangler login`.
 
 ```bash
-# Clone and install
-git clone <repo-url>
+git clone https://github.com/HeyEddi-com/heyeddi-wispstat
 cd heyeddi-wispstat
 npm install
 (cd dashboard && npm install)
 (cd tracker && npm install)
 
-# Run setup script (interactive)
 npm run setup
-
-# The script will:
-# - Create D1 databases (CORE, INGEST)
-# - Create KV namespace (SALTS)
-# - Run migrations
-# - Generate and upload secrets
-# - Deploy the Worker
-# - Print your claim URL
 ```
+
+`npm run setup` does these steps in order:
+1. Creates the D1 databases (CORE, INGEST) and the KV namespace (SALTS), and writes their IDs into `wrangler.toml`.
+2. Offers to create an R2 bucket for nightly backups. Say no if R2 is not enabled on your account yet. You can add it later.
+3. Generates `SETUP_TOKEN`, `SESSION_SECRET` and `TOKEN_KEY`, and uploads them with `wrangler secret put`. It prints the setup token once. Save it.
+4. Applies the migrations, builds the dashboard and tracker, and deploys the Worker.
+
+Add `--no-deploy` (`npm run setup -- --no-deploy`) to stop before the deploy.
+
+To deploy again later, run `npm run deploy`. It builds first, applies any new migrations to both databases, then deploys. `npm run predeploy` runs the type checks, lint, tests, build and tracker size check first.
+
+### Deploy button
+
+The Deploy to Cloudflare button (`https://deploy.workers.cloudflare.com/?url=https://github.com/HeyEddi-com/heyeddi-wispstat`) can create the resources for you, but it has not been tested end to end on a fresh account for this repository. If you use it, check that the build ran (`npm run build`), that both databases have their migrations applied (`npx wrangler d1 migrations list CORE --remote`), and that the three secrets exist (`npm run check:secrets`).
 
 ### First-Run Claim
 

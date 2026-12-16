@@ -20,14 +20,24 @@ jobs:
       - name: No hardcoded product domains (app code)
         run: |
           # Marketing/docs/SECURITY may name the public demo host; app code must stay portable.
-          if rg -n "heyeddi\.com|cloudflareworkers\.com" src dashboard tracker mcp; then
+          # grep, not rg: ripgrep is not installed on every runner.
+          if grep -rnE "heyeddi\.com|cloudflareworkers\.com" src dashboard/src dashboard/index.html tracker/ws.ts tracker/ws-consent.ts mcp/src; then
             echo "Hardcoded domains found in app code"
             exit 1
           fi
           echo "OK"
       - run: npm run typecheck
+      - run: npm run lint
+      - name: Dashboard typecheck
+        run: npm run typecheck:dashboard
+      - name: Migrations apply to a fresh local database
+        run: |
+          npx wrangler d1 migrations apply CORE --local --persist-to "$RUNNER_TEMP/d1"
+          npx wrangler d1 migrations apply INGEST --local --persist-to "$RUNNER_TEMP/d1"
       - run: npm test
       - run: npm run build
+      - name: Tracker size budget (2 KB gzipped)
+        run: npm run check:tracker-size
       - name: MCP syntax
         run: node --check mcp/src/index.js
       - name: Predeploy gate (no remote secrets)
