@@ -348,7 +348,7 @@ onUnmounted(() => {
 
 .docs-eyebrow {
   margin: 0 0 0.5rem;
-  color: var(--app-accent);
+  color: var(--app-link);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -395,7 +395,7 @@ onUnmounted(() => {
 }
 
 .text-link:hover {
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 .docs-shell {
@@ -413,7 +413,7 @@ onUnmounted(() => {
 
 .docs-toc-label {
   margin: 0 0 0.75rem;
-  color: var(--app-accent);
+  color: var(--app-link);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -510,7 +510,7 @@ onUnmounted(() => {
   border-radius: 8px;
   border: 1px solid var(--app-border);
   background: var(--app-surface);
-  color: var(--app-accent);
+  color: var(--app-link);
   font-family: var(--app-font-display);
   font-weight: 700;
   font-size: 0.9rem;
@@ -570,7 +570,7 @@ pre {
   border-radius: 8px;
   background: color-mix(in srgb, var(--app-bg) 70%, black);
   border: 1px solid var(--app-border);
-  color: var(--app-accent);
+  color: var(--app-link);
   font-family: var(--app-font-mono);
   font-size: 0.78rem;
   word-break: break-all;
@@ -597,7 +597,7 @@ pre {
 
 .status-pill.now {
   background: var(--app-accent-soft);
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 .status-pill.soon {
@@ -624,7 +624,7 @@ pre {
 code {
   font-family: var(--app-font-mono);
   font-size: 0.88em;
-  color: var(--app-accent);
+  color: var(--app-link);
 }
 
 @media (max-width: 860px) {

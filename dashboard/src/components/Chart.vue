@@ -1,28 +1,37 @@
 <template>
   <div class="wrap">
-    <svg class="chart" viewBox="0 0 640 200" role="img" :aria-label="title" @mouseleave="hover = null">
-      <line :x1="plot.left" :y1="plot.top" :x2="plot.left" :y2="plot.bottom" stroke="#2c2c2c" />
-      <line :x1="plot.left" :y1="plot.bottom" :x2="plot.right" :y2="plot.bottom" stroke="#2c2c2c" />
-      <text :x="plot.left - 8" :y="plot.top + 4" text-anchor="end" fill="#a8a49a" font-size="11">{{ format(max) }}</text>
-      <text :x="plot.left - 8" :y="plot.bottom" text-anchor="end" fill="#a8a49a" font-size="11">0</text>
+    <svg
+      class="chart"
+      viewBox="0 0 640 200"
+      role="application"
+      :aria-label="`${title}. Use the left and right arrow keys to read each value.`"
+      tabindex="0"
+      @mouseleave="hover = null"
+      @focus="onFocus"
+      @blur="hover = null"
+      @keydown="onKey"
+    >
+      <line class="axis" :x1="plot.left" :y1="plot.top" :x2="plot.left" :y2="plot.bottom" />
+      <line class="axis" :x1="plot.left" :y1="plot.bottom" :x2="plot.right" :y2="plot.bottom" />
+      <text class="tick" :x="plot.left - 8" :y="plot.top + 4" text-anchor="end">{{ format(max) }}</text>
+      <text class="tick" :x="plot.left - 8" :y="plot.bottom" text-anchor="end">0</text>
       <text
         v-for="tick in xTicks"
         :key="tick.index"
+        class="tick"
         :x="tick.x"
         :y="plot.bottom + 18"
         text-anchor="middle"
-        fill="#a8a49a"
-        font-size="11"
       >{{ tick.label }}</text>
       <polygon v-if="area" :points="area" :fill="`url(#${grad})`" />
-      <polyline v-if="line" fill="none" stroke="#c5ddd2" stroke-width="2.4" stroke-linejoin="round" :points="line" />
+      <polyline v-if="line" class="series" fill="none" stroke-width="2.4" stroke-linejoin="round" :points="line" />
       <circle
         v-for="(point, index) in coords"
         :key="index"
+        class="dot"
         :cx="point.x"
         :cy="point.y"
         :r="hover === index ? 5 : 3.2"
-        fill="#e8f2ec"
       />
       <rect
         v-for="(point, index) in coords"
@@ -34,15 +43,15 @@
         fill="transparent"
         @mouseenter="hover = index"
       />
-      <text v-if="!coords.length" x="48" y="100" fill="#a8a49a" font-size="13">No data in this range</text>
+      <text v-if="!coords.length" class="tick" x="48" y="100" font-size="13">No data in this range</text>
       <defs>
         <linearGradient :id="grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#2f6b4f" stop-opacity="0.45" />
-          <stop offset="100%" stop-color="#2f6b4f" stop-opacity="0" />
+          <stop offset="0%" class="fill-top" stop-opacity="0.45" />
+          <stop offset="100%" class="fill-top" stop-opacity="0" />
         </linearGradient>
       </defs>
     </svg>
-    <p v-if="active" class="tip" :style="{ left: `${active.left}%` }">
+    <p v-if="active" class="tip" role="status" :style="{ left: `${active.left}%` }">
       <span>{{ active.label }}</span>
       <strong>{{ format(active.value) }}</strong>
     </p>
@@ -112,6 +121,24 @@ const active = computed(() => {
   return { ...point, left: (point.x / 640) * 100 };
 });
 
+function onFocus() {
+  if (hover.value == null && coords.value.length) hover.value = coords.value.length - 1;
+}
+
+function onKey(event: KeyboardEvent) {
+  const count = coords.value.length;
+  if (!count) return;
+  const current = hover.value ?? count - 1;
+  let next = current;
+  if (event.key === 'ArrowLeft') next = Math.max(0, current - 1);
+  else if (event.key === 'ArrowRight') next = Math.min(count - 1, current + 1);
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = count - 1;
+  else return;
+  event.preventDefault();
+  hover.value = next;
+}
+
 function format(value: number) {
   if (Number.isInteger(value)) return value.toLocaleString();
   return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -129,6 +156,11 @@ function format(value: number) {
   border: 1px solid var(--app-border);
   border-radius: 8px;
 }
+.axis { stroke: var(--app-border); }
+.tick { fill: var(--app-text-muted); font-size: 11px; }
+.series { stroke: var(--app-link); }
+.dot { fill: var(--app-accent-ink); }
+.fill-top { stop-color: var(--app-accent); }
 .tip {
   position: absolute;
   top: 8px;
@@ -137,10 +169,10 @@ function format(value: number) {
   gap: 0.1rem;
   margin: 0;
   padding: 0.35rem 0.55rem;
-  background: #1a1a1a;
-  border: 1px solid #2c2c2c;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
   border-radius: 6px;
-  color: #f2f0eb;
+  color: var(--app-text);
   font-size: 0.8rem;
   pointer-events: none;
   white-space: nowrap;

@@ -1,9 +1,10 @@
 <template>
   <section class="card">
     <h2>Last hour</h2>
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-else-if="!loaded" class="hint" role="status">Loading…</p>
     <Chart v-else :points="series" label="Pageviews, five-minute buckets" />
-    <dl v-if="!error" class="figures">
+    <dl v-if="!error && loaded" class="figures">
       <div>
         <dt>Pageviews</dt>
         <dd>{{ data.pageviews.toLocaleString() }}</dd>
@@ -19,7 +20,7 @@
         <span class="num">{{ row.pv.toLocaleString() }}</span>
       </li>
     </ul>
-    <p v-else-if="!error && !data.pageviews" class="empty">No hits in the last hour.</p>
+    <p v-else-if="loaded && !error && !data.pageviews" class="empty">No hits in the last hour.</p>
   </section>
 </template>
 
@@ -31,6 +32,7 @@ import { ApiError, api } from '../../lib/api';
 
 const route = useRoute();
 const error = ref('');
+const loaded = ref(false);
 const data = ref<{ pageviews: number; events: number; paths: Array<{ path: string; pv: number }>; series?: Array<{ t: number; value: number }> }>({
   pageviews: 0,
   events: 0,
@@ -48,6 +50,8 @@ onMounted(async () => {
     data.value = body.data;
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load live view';
+  } finally {
+    loaded.value = true;
   }
 });
 </script>

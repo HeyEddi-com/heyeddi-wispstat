@@ -1,12 +1,14 @@
 <template>
   <div>
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="toolbar">
       <button type="button" @click="adding = !adding">{{ adding ? 'Close' : 'New goal' }}</button>
     </div>
     <p class="hint">A goal counts visits that hit a path or an event name. It is not a campaign. Campaigns arrive on the URL as <code>utm_campaign</code> and show up under Sources and UTM.</p>
-    <p v-if="!goals.length" class="empty">No goals yet.</p>
-    <table v-else>
+    <p v-if="!loaded" class="hint" role="status">Loading…</p>
+    <p v-else-if="!goals.length" class="empty">No goals yet.</p>
+    <div v-else class="table-wrap" tabindex="0" role="region" aria-label="Table, scrolls sideways on narrow screens">
+    <table>
       <thead><tr><th>Name</th><th>Kind</th><th>Match</th><th>Pattern</th><th></th></tr></thead>
       <tbody>
         <tr v-for="goal in goals" :key="goal.goal_id">
@@ -14,10 +16,11 @@
           <td>{{ goal.kind }}</td>
           <td>{{ goal.match_type }}</td>
           <td>{{ goal.pattern }}</td>
-          <td><button type="button" @click="remove(goal.goal_id)">Delete</button></td>
+          <td><button type="button" @click="remove(goal)">Delete</button></td>
         </tr>
       </tbody>
     </table>
+    </div>
     <form v-if="adding" class="card" @submit.prevent="create">
       <h2>New goal</h2>
       <label>Name <input v-model="name" required /></label>
@@ -53,6 +56,7 @@ const kind = ref('event');
 const matchType = ref('exact');
 const pattern = ref('');
 const error = ref('');
+const loaded = ref(false);
 const adding = ref(false);
 
 async function load() {
@@ -61,6 +65,8 @@ async function load() {
     goals.value = body.data || [];
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load goals';
+  } finally {
+    loaded.value = true;
   }
 }
 
@@ -79,9 +85,15 @@ async function create() {
   }
 }
 
-async function remove(id: number) {
-  await api(`/api/v1/sites/${route.params.siteId}/goals/${id}`, { method: 'DELETE' });
-  await load();
+async function remove(goal: Goal) {
+  if (!window.confirm(`Delete the goal "${goal.name}"? Its past conversions stay in your reports.`)) return;
+  error.value = '';
+  try {
+    await api(`/api/v1/sites/${route.params.siteId}/goals/${goal.goal_id}`, { method: 'DELETE' });
+    await load();
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not delete the goal';
+  }
 }
 
 onMounted(load);

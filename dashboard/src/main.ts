@@ -1,3 +1,12 @@
+// Fonts are served from this Worker, so opening the dashboard sends no request to a font host.
+import '@fontsource/dm-sans/latin-400.css';
+import '@fontsource/dm-sans/latin-400-italic.css';
+import '@fontsource/dm-sans/latin-500.css';
+import '@fontsource/dm-sans/latin-600.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '@fontsource/newsreader/latin-500.css';
+import '@fontsource/newsreader/latin-600.css';
 import { createApp } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import App from './App.vue';
@@ -11,7 +20,6 @@ import Live from './views/site/Live.vue';
 import Sources from './views/site/Sources.vue';
 import Goals from './views/site/Goals.vue';
 import Funnels from './views/site/Funnels.vue';
-import Retention from './views/site/Retention.vue';
 import Breakdown from './views/site/Breakdown.vue';
 import Utm from './views/site/Utm.vue';
 import Export from './views/site/Export.vue';
@@ -45,7 +53,6 @@ const router = createRouter({
         { path: 'sources', component: Sources },
         { path: 'goals', component: Goals },
         { path: 'funnels', component: Funnels },
-        { path: 'retention', component: Retention },
         { path: 'breakdown/:dim', component: Breakdown },
         { path: 'utm', component: Utm },
         { path: 'export', component: Export },

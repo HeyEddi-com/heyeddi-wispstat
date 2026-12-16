@@ -8,9 +8,11 @@
   --app-accent: #2f6b4f;
   --app-accent-ink: #e8f2ec;
   --app-accent-dim: #244f3b;
+  /* Accent colour for text and thin lines on dark surfaces. --app-accent alone is 2.8:1 there. */
+  --app-link: #6fbf9a;
   --app-accent-soft: color-mix(in srgb, #2f6b4f 22%, transparent);
   --app-border: #2c2c2c;
-  --app-danger: #c45c4a;
+  --app-danger: #e27d6c;
   --app-ok: #e8f2ec;
   --app-font-display: "Newsreader", Georgia, serif;
   --app-font-body: "DM Sans", system-ui, sans-serif;
@@ -42,13 +44,24 @@ body {
 }
 
 a {
-  color: var(--app-accent);
+  color: var(--app-link);
   text-decoration: none;
   transition: color 160ms var(--app-ease);
 }
 
 a:hover {
-  color: color-mix(in srgb, var(--app-accent) 80%, white);
+  color: color-mix(in srgb, var(--app-link) 80%, white);
+}
+
+/* Every control shows where the keyboard is. */
+:focus-visible {
+  outline: 2px solid var(--app-link);
+  outline-offset: 2px;
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 h1,
@@ -176,8 +189,7 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: none;
-  border-color: var(--app-accent);
+  border-color: var(--app-link);
   box-shadow: 0 0 0 3px var(--app-accent-soft);
 }
 

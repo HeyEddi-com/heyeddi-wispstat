@@ -28,6 +28,7 @@ Order is by user pain first, then cost. Each item names what "done" means and th
 - WS-25, 34, 35: branch `fix/small-fixes` (site delete with typed domain, MCP tools and `level` fix, input checks, https-only consent pepper). WS-35a was already fixed (`dropPartition` drops `idem_*`) and WS-35c shipped with the digest change.
 - WS-24: branch `feat/teams` (invite by email with a one-time set-password link, case-insensitive emails, site-level owner, members list; migration 0010).
 - WS-23: branch `feat/funnels-range` (funnel step counts rolled up per day, read with the live days; the page says where counts start). Visits and Live keep their raw-only window and already say so.
+- WS-27 to WS-31: branch `feat/dashboard-quality` (grouped navigation, one tab row per breakdown family, loading, empty and error states, 401 goes to login, deletes confirm, tables scroll in their card, AA text colour, visible focus, keyboard chart, fonts served from the Worker). The Retention view is removed; its API stays.
 - The marketing site moved to its own repo, `wispstat-marketing`: branch `chore/marketing-split-docs`.
 
 ## P0: Data you can trust
