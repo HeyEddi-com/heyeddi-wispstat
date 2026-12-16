@@ -33,6 +33,7 @@ Order is by user pain first, then cost. Each item names what "done" means and th
 - WS-21 phase 1: branch `feat/segments`. `filter=dim:value` on summary, timeseries, breakdown and sources; click a row in Pages/Audience/Events to filter; reads raw days only (about 3 days), says where data starts. Not done: 2-D rollups so a filter covers weeks, filters on movers, landing, anomalies, attention, funnels, visits.
 - WS-37 was already done (`heyeddi.com` is on Cloudflare). WS-38: branch `feat/custom-domain`, Worker served on `hey.heyeddi.com`; workers.dev stays.
 - Account keys: branch `fix/settings-links` (owner-level keys made on a dashboard page, same header as the service key, hashed in `account_keys`, migration 0012; Settings and API keys links on each Overview card).
+- WS-21 phase 2: branch `feat/segments-rollup` (country, device, channel and page filters reach back past the raw window through `segment_daily`; migration 0013; up to about 1,300 rows written per site per day). Other filters stay raw-only.
 - The marketing site moved to its own repo, `wispstat-marketing`: branch `chore/marketing-split-docs`.
 
 ## P0: Data you can trust

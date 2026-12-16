@@ -11,6 +11,7 @@ import digestWebhookSql from '../migrations/core/0009_digest_webhook.sql?raw';
 import invitesSql from '../migrations/core/0010_invites.sql?raw';
 import funnelDailySql from '../migrations/core/0011_funnel_daily.sql?raw';
 import accountKeysSql from '../migrations/core/0012_account_keys.sql?raw';
+import segmentDailySql from '../migrations/core/0013_segment_daily.sql?raw';
 import ingestSql from '../migrations/ingest/0001_initial_schema.sql?raw';
 
 let ready = false;
@@ -48,6 +49,7 @@ export async function applySchema(): Promise<void> {
   await runSql(env.CORE, invitesSql);
   await runSql(env.CORE, funnelDailySql);
   await runSql(env.CORE, accountKeysSql);
+  await runSql(env.CORE, segmentDailySql);
   await runSql(env.INGEST, ingestSql);
   ready = true;
 }
