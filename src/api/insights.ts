@@ -3,9 +3,10 @@
  */
 
 import type { Env, Site } from '../lib/types';
-import { funnelCounts, type FunnelHit } from '../lib/funnel';
+import { funnelCounts } from '../lib/funnel';
 import { convertMinor } from '../lib/money';
-import { listEventPartitions, partitionTables, suffixFromDay } from '../lib/partitions';
+import { funnelHitsForDay } from '../cron/funnels';
+import { dayFromSuffix, listEventPartitions, suffixFromDay } from '../lib/partitions';
 
 export async function listFunnels(env: Env, site: Site): Promise<Array<{ funnel_id: number; name: string; steps: string[] }>> {
   const rows = await env.CORE.prepare(
@@ -27,26 +28,86 @@ export async function saveFunnel(env: Env, site: Site, name: string, steps: stri
 }
 
 export async function deleteFunnel(env: Env, site: Site, funnelId: number): Promise<void> {
-  await env.CORE.prepare('DELETE FROM funnels WHERE sid = ? AND funnel_id = ?').bind(site.sid, funnelId).run();
+  await env.CORE.batch([
+    env.CORE.prepare('DELETE FROM funnels WHERE sid = ? AND funnel_id = ?').bind(site.sid, funnelId),
+    env.CORE.prepare('DELETE FROM funnel_daily WHERE sid = ? AND funnel_id = ?').bind(site.sid, funnelId),
+  ]);
 }
 
-export async function funnelReport(env: Env, site: Site, steps: string[], from: string, to: string): Promise<{ steps: string[]; counts: number[] }> {
-  const hits: FunnelHit[] = [];
+export interface FunnelResult {
+  steps: string[];
+  /** Visitor-days that reached each step, summed over the range. */
+  counts: number[];
+  /** First day the counts cover, or null when there is no data at all. */
+  covered_from: string | null;
+  /** True when the range starts before covered_from, so the counts are for part of it. */
+  partial: boolean;
+  /** True when a busy day was cut off at the row limit. */
+  truncated: boolean;
+}
+
+/**
+ * Counts for every funnel over a range. Days that still have a raw partition are counted live.
+ * Older days come from funnel_daily, which exists only for days that closed after the funnel was made.
+ * Visitor hashes change every day, so a person who returns on another day counts again.
+ */
+export async function funnelReports(
+  env: Env,
+  site: Site,
+  funnels: Array<{ funnel_id: number; steps: string[] }>,
+  from: string,
+  to: string
+): Promise<Map<number, FunnelResult>> {
+  const out = new Map<number, FunnelResult>();
+  if (!funnels.length) return out;
   const start = suffixFromDay(from);
   const end = suffixFromDay(to);
-  const suffixes = (await listEventPartitions(env.INGEST))
-    .filter((suffix) => suffix >= start && suffix <= end)
-    .slice(0, 14);
-  for (const suffix of suffixes) {
-    const table = partitionTables(suffix).ev;
-    const rows = await env.INGEST.prepare(
-      `SELECT hex(vh) AS vh, name, ts FROM ${table} WHERE sid = ? AND k IN (1, 2) AND name IS NOT NULL ORDER BY ts LIMIT 20000`
-    ).bind(site.sid).all<{ vh: string; name: string; ts: number }>();
-    for (const row of rows.results) {
-      if (row.name) hits.push({ vh: row.vh, name: row.name, ts: row.ts });
+  const live = (await listEventPartitions(env.INGEST)).filter((suffix) => suffix >= start && suffix <= end).sort();
+  const liveDays = new Set(live.map((suffix) => dayFromSuffix(suffix)));
+
+  const totals = new Map(funnels.map((funnel) => [funnel.funnel_id, funnel.steps.map(() => 0)]));
+  const first = new Map<number, string | null>(funnels.map((funnel) => [funnel.funnel_id, null]));
+  const note = (id: number, day: string) => {
+    const current = first.get(id);
+    if (!current || day < current) first.set(id, day);
+  };
+  let truncated = false;
+
+  for (const suffix of live) {
+    const day = dayFromSuffix(suffix);
+    const { hits, truncated: cut } = await funnelHitsForDay(env, site.sid, day);
+    truncated = truncated || cut;
+    for (const funnel of funnels) {
+      const counts = funnelCounts(funnel.steps, hits);
+      const sum = totals.get(funnel.funnel_id)!;
+      counts.forEach((value, index) => { sum[index] = (sum[index] || 0) + value; });
+      note(funnel.funnel_id, day);
     }
   }
-  return { steps, counts: funnelCounts(steps, hits) };
+
+  const rolled = await env.CORE.prepare(`
+    SELECT funnel_id, day, step, visitors FROM funnel_daily
+    WHERE sid = ? AND day >= ? AND day <= ?
+  `).bind(site.sid, from, to).all<{ funnel_id: number; day: string; step: number; visitors: number }>();
+  for (const row of rolled.results) {
+    if (liveDays.has(row.day)) continue;
+    const sum = totals.get(row.funnel_id);
+    if (!sum || row.step >= sum.length) continue;
+    sum[row.step] = (sum[row.step] || 0) + (Number(row.visitors) || 0);
+    note(row.funnel_id, row.day);
+  }
+
+  for (const funnel of funnels) {
+    const coveredFrom = first.get(funnel.funnel_id) ?? null;
+    out.set(funnel.funnel_id, {
+      steps: funnel.steps,
+      counts: totals.get(funnel.funnel_id)!,
+      covered_from: coveredFrom,
+      partial: coveredFrom == null || coveredFrom > from,
+      truncated,
+    });
+  }
+  return out;
 }
 
 export async function retentionReport(env: Env, site: Site): Promise<{

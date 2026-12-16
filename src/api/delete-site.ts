@@ -9,7 +9,7 @@ import { listEventPartitions, partitionTables } from '../lib/partitions';
 const SID_TABLES = [
   'site_members', 'api_keys', 'goals', 'utm_links', 'funnels', 'prop_defs', 'props_daily', 'consented_visitors',
   'stats_hourly', 'stats_daily', 'sources_daily', 'goals_daily', 'sessions_daily', 'utm_args_daily',
-  'heat_daily', 'scroll_daily',
+  'heat_daily', 'scroll_daily', 'funnel_daily',
 ];
 
 export async function deleteSite(env: Env, sid: number): Promise<void> {

@@ -4,6 +4,7 @@
  */
 
 import { HEAT_PATHS_PER_DAY, parseHeatName } from '../api/heatmap';
+import { funnelRowsForDay } from './funnels';
 import { propRowsForDay, utmArgRowsForDay } from './utm';
 import type { Env } from '../lib/types';
 import { shiftDate } from '../lib/dates';
@@ -160,6 +161,7 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
     env.CORE.prepare('DELETE FROM scroll_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
     env.CORE.prepare('DELETE FROM utm_args_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
     env.CORE.prepare('DELETE FROM props_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
+    env.CORE.prepare('DELETE FROM funnel_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
   ];
 
   if (exists) {
@@ -298,6 +300,12 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
         INSERT INTO props_daily (sid, day, event, key, value, converters, value_x100)
         VALUES (?, ?, ?, ?, ?, ?, ?)
       `).bind(site.sid, day, row.event, row.key, row.value, row.visitors, row.value_x100));
+    }
+
+    for (const row of await funnelRowsForDay(env, site.sid, day)) {
+      statements.push(env.CORE.prepare(`
+        INSERT INTO funnel_daily (sid, funnel_id, day, step, visitors) VALUES (?, ?, ?, ?, ?)
+      `).bind(site.sid, row.funnel_id, day, row.step, row.visitors));
     }
 
     // The busiest paths are chosen in SQL, so at most HEAT_PATHS_PER_DAY paths (and a bounded

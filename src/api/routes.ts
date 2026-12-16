@@ -44,7 +44,7 @@ import { createInvite, removePendingUser } from '../auth/invite';
 import { anomalies } from './anomaly';
 import { scrollAttention } from './attention';
 import { heatmapForRange, parseHeatQuery } from './heatmap';
-import { deleteFunnel, funnelReport, fxTable, listFunnels, retentionReport, saveFunnel } from './insights';
+import { deleteFunnel, funnelReports, fxTable, listFunnels, retentionReport, saveFunnel } from './insights';
 import { properties, utmArgs, utmLinksWithTraffic } from './utm';
 
 type App = Hono<{ Bindings: Env }>;
@@ -762,10 +762,8 @@ export function registerApi(app: App): void {
     const range = rangeFor(c.req.raw, opened.site);
     if (range instanceof Response) return range;
     const funnels = await listFunnels(c.env, opened.site);
-    const data = await Promise.all(funnels.map(async (funnel) => ({
-      ...funnel,
-      ...(await funnelReport(c.env, opened.site, funnel.steps, range.from, range.to)),
-    })));
+    const reports = await funnelReports(c.env, opened.site, funnels, range.from, range.to);
+    const data = funnels.map((funnel) => ({ ...funnel, ...reports.get(funnel.funnel_id) }));
     return json(c.req.raw, opened.principal, { data });
   });
 
@@ -774,10 +772,11 @@ export function registerApi(app: App): void {
     if (opened instanceof Response) return opened;
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
-    const body = await c.req.json<{ name?: string; steps?: string[] }>();
-    const steps = (body.steps || []).map((step) => step.trim()).filter(Boolean).slice(0, 8);
-    if (!body.name || steps.length < 2) return errorResponse('invalid_funnel', 'Name and at least two steps are required', 400);
-    const funnelId = await saveFunnel(c.env, opened.site, body.name.slice(0, 80), steps);
+    const body = await c.req.json<{ name?: unknown; steps?: unknown }>().catch(() => ({} as { name?: unknown; steps?: unknown }));
+    const rawSteps = Array.isArray(body.steps) && body.steps.every((step) => typeof step === 'string') ? (body.steps as string[]) : [];
+    const steps = rawSteps.map((step) => step.trim()).filter(Boolean).slice(0, 8);
+    if (typeof body.name !== 'string' || !body.name.trim() || steps.length < 2) return errorResponse('invalid_funnel', 'Name and at least two steps are required', 400);
+    const funnelId = await saveFunnel(c.env, opened.site, body.name.trim().slice(0, 80), steps);
     return json(c.req.raw, opened.principal, { funnel_id: funnelId }, 201);
   });
 

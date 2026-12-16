@@ -179,7 +179,7 @@
           <h2 id="goals-title">Goals, funnels, campaigns</h2>
           <p class="section-body">
             A <strong>goal</strong> is a path or event name you define. It counts conversions. It is not a campaign.
-            A <strong>funnel</strong> is two or more of those event names, in order. Steps are picked from events you already sent.
+            A <strong>funnel</strong> is two or more of those event names, in order. Steps are picked from events you already sent. Counts are kept per day when a day closes, so a funnel covers any range back to the day it was created. Counts are visitor-days: someone who returns on another day counts again.
             A <strong>campaign</strong> is <code>utm_campaign</code> on a URL someone opened. You do not create campaigns inside Wispstat.
           </p>
         </section>

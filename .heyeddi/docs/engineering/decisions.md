@@ -170,3 +170,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Owners share the link themselves until a mail provider exists. Migration 0010 adds a unique index on lower(email), which would fail on an instance that already holds two accounts differing only in case.
 
+### 2026-12-15: Funnels roll up per day and count visitor-days
+
+**Type:** decision
+
+**Context:** WS-23: funnels read raw events, which last about 3 days, and silently cut a longer range.
+
+**Decision:** closeDay writes funnel_daily (visitors per funnel step per day) for every funnel that exists. The read path counts days that still have a raw partition live and takes older days from funnel_daily, one query for all funnels. The response says where coverage starts (covered_from, partial). Visitor hashes are salted daily, so counts are visitor-days.
+
+**Consequences:** A new funnel has no history before the day it was made, except the raw days. Editing steps is not supported, so stored rows cannot go stale. Visits and Live stay raw-only by nature.
+

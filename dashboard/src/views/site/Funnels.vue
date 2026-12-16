@@ -24,8 +24,15 @@
       <ol>
         <li v-for="(step, index) in funnel.steps" :key="step">
           {{ step }} — {{ funnel.counts?.[index] ?? 0 }}
+          <small v-if="index > 0 && funnel.counts?.[0]" class="rate">{{ Math.round(((funnel.counts?.[index] ?? 0) / funnel.counts[0]!) * 100) }}% of step 1</small>
         </li>
       </ol>
+      <p v-if="funnel.partial" class="hint">
+        <template v-if="funnel.covered_from">Counts start on {{ funnel.covered_from }}. Earlier days were not recorded for this funnel.</template>
+        <template v-else>No data for this funnel in this range yet. Counts are kept per day once a day closes.</template>
+      </p>
+      <p v-if="funnel.truncated" class="hint">A very busy day was cut off at 20,000 events, so counts for it are low.</p>
+      <p class="hint">Counts are visitor-days. A person who comes back on another day counts again.</p>
       <button type="button" @click="remove(funnel.funnel_id)">Delete</button>
     </article>
   </div>
@@ -42,6 +49,9 @@ interface Funnel {
   name: string;
   steps: string[];
   counts?: number[];
+  covered_from?: string | null;
+  partial?: boolean;
+  truncated?: boolean;
 }
 
 const route = useRoute();
