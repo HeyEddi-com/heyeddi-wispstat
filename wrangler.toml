@@ -3,6 +3,9 @@ name = "heyeddi-wispstat"
 main = "src/index.ts"
 compatibility_date = "2024-10-01"
 compatibility_flags = ["nodejs_compat"]
+# A routes block turns workers.dev off unless this is set. Existing snippets use the workers.dev host.
+workers_dev = true
+preview_urls = false
 
 # Bindings (IDs omitted for auto-provisioning; filled by Deploy button or setup script)
 [[d1_databases]]

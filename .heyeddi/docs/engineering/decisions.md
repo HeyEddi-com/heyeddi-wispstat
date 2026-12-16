@@ -230,3 +230,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Logins on each host are separate sessions. To move HeyEddi sites to the new host, change their snippet.
 
+### 2026-12-16: A routes block turns workers.dev off
+
+**Type:** gotcha
+
+**Context:** Deploying the hey.heyeddi.com route made heyeddi-wispstat.heyeddi.workers.dev answer 404 for about 10 minutes.
+
+**What bites:** wrangler.toml sets workers_dev = true and preview_urls = false next to the routes block. After adding any route, curl both hosts before calling a deploy done.
+
+**Consequences:** None while both lines stay.
+
