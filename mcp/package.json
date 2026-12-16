@@ -15,7 +15,8 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.0"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

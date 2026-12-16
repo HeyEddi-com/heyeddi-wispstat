@@ -140,3 +140,23 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Quiet sites never show callouts. Holidays can look unusual. A failed webhook is counted and does not stop other sites. Email delivery is not built.
 
+### 2026-12-15: Visit timeline compares the blob and adds no index
+
+**Type:** decision
+
+**Context:** WS-35d: visitTimeline ran hex(vh) = ? over the whole partition. An index on ev(sid, vh) would speed it up.
+
+**Decision:** The query now binds the visitor hash as a blob literal after checking it is hex. No index is added because D1 bills every index entry as a row written, and ev takes a write per beacon on the free plan.
+
+**Consequences:** The lookup still scans a partition of about 3 days, but without hex() per row. Revisit if a timeline lookup gets slow.
+
+### 2026-12-15: Consent hashes use SESSION_SECRET only
+
+**Type:** decision
+
+**Context:** WS-35f: the pepper for consented visitor ids fell back to SETUP_TOKEN, a one-time value operators rotate or discard.
+
+**Decision:** The pepper is SESSION_SECRET. Without it the collector skips the consent write and /forget answers 503.
+
+**Consequences:** Production has SESSION_SECRET set, so stored hashes are unchanged. A new self-hoster must set it, which check:secrets already requires.
+

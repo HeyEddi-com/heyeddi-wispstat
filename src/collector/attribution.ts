@@ -8,6 +8,7 @@ import { isValidSiteId, getLocalDate, getPartitionSuffix } from '../lib/utils';
 import { getSalt } from '../lib/salt';
 import { computeVisitorHash, isBot } from '../lib/visitor';
 import { enforceLimits } from '../lib/ratelimit';
+import { hostMatchesAnyDomain } from '../lib/domains';
 import { partitionTables } from '../lib/partitions';
 import { corsHeaders, getSiteCached, rateLimited } from './index';
 
@@ -64,10 +65,10 @@ export async function handleAttribution(request: Request, env: Env): Promise<Res
     return json({ error: { code: 'invalid_json', message: 'Invalid JSON' } }, 400, request);
   }
 
-  if (!payload.s || !isValidSiteId(payload.s)) {
+  if (!payload || typeof payload !== 'object' || typeof payload.s !== 'string' || !isValidSiteId(payload.s)) {
     return json({ error: { code: 'invalid_site_id', message: 'Invalid site_id' } }, 400, request);
   }
-  if (!payload.p || !payload.p.startsWith('/')) {
+  if (typeof payload.p !== 'string' || !payload.p.startsWith('/')) {
     return json({ error: { code: 'invalid_path', message: 'Path must start with /' } }, 400, request);
   }
 
@@ -84,7 +85,7 @@ export async function handleAttribution(request: Request, env: Env): Promise<Res
     originHost = '';
   }
   const domainList = JSON.parse(site.domains) as string[];
-  if (!originHost || !domainList.some((domain) => originHost === domain || originHost === `www.${domain}`)) {
+  if (!originHost || !hostMatchesAnyDomain(originHost, domainList)) {
     return new Response(null, { status: 204, headers: corsHeaders(request) });
   }
 

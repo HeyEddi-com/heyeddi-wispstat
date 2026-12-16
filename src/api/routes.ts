@@ -39,6 +39,7 @@ import { hostMatchesAnyDomain, resolveSiteDomain } from '../lib/domains';
 import { listVisits, parseVisitFilters, visitSpan, visitTimeline } from './visits';
 import { landing, movers } from './movers';
 import { isHttpsUrl } from '../lib/utils';
+import { deleteSite } from './delete-site';
 import { anomalies } from './anomaly';
 import { scrollAttention } from './attention';
 import { heatmapForRange, parseHeatQuery } from './heatmap';
@@ -97,6 +98,24 @@ function hostOf(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Normalises a list of origins, or returns null when any entry is not an http(s) origin. */
+function cleanOrigins(value: unknown): string[] | null {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 20) return null;
+  const out: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'string') return null;
+    try {
+      const url = new URL(entry);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+      out.push(url.origin);
+    } catch {
+      return null;
+    }
+  }
+  return out;
 }
 
 export function registerApi(app: App): void {
@@ -263,6 +282,22 @@ export function registerApi(app: App): void {
     return json(c.req.raw, opened.principal, { updated: true });
   });
 
+  app.delete('/api/v1/sites/:site', async (c) => {
+    const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
+    if (opened instanceof Response) return opened;
+    const denied = assertOwner(opened.principal);
+    if (denied) return denied;
+    if (opened.principal.kind !== 'user') return errorResponse('forbidden', 'Only a signed-in owner can delete a site', 403);
+    const body = await c.req.json<{ confirm?: unknown }>().catch(() => ({} as { confirm?: unknown }));
+    const domains = JSON.parse(opened.site.domains || '[]') as string[];
+    const confirm = typeof body.confirm === 'string' ? body.confirm.trim().toLowerCase() : '';
+    if (!confirm || !domains.map((d) => d.toLowerCase()).includes(confirm)) {
+      return errorResponse('confirm_required', 'Send the site domain as "confirm" to delete this site', 400);
+    }
+    await deleteSite(c.env, opened.site.sid);
+    return json(c.req.raw, opened.principal, { deleted: true });
+  });
+
   app.get('/api/v1/sites/:site/props', async (c) => {
     const opened = await openSite(c.req.raw, c.env, c.req.param('site'));
     if (opened instanceof Response) return opened;
@@ -403,7 +438,10 @@ export function registerApi(app: App): void {
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
     const body = await c.req.json<{ name?: string; kind?: string; match_type?: string; pattern?: string }>();
-    if (!body.name || !body.pattern) return errorResponse('invalid_goal', 'Name and pattern are required', 400);
+    if (typeof body.name !== 'string' || typeof body.pattern !== 'string' || !body.name.trim() || !body.pattern.trim()) {
+      return errorResponse('invalid_goal', 'Name and pattern are required', 400);
+    }
+    if (body.name.length > 100 || body.pattern.length > 200) return errorResponse('invalid_goal', 'Name or pattern is too long', 400);
     if (body.kind !== 'event' && body.kind !== 'path') return errorResponse('invalid_goal', 'Kind must be event or path', 400);
     if (body.match_type !== 'exact' && body.match_type !== 'prefix') return errorResponse('invalid_goal', 'Match must be exact or prefix', 400);
     const now = Math.floor(Date.now() / 1000);
@@ -419,7 +457,11 @@ export function registerApi(app: App): void {
     if (opened instanceof Response) return opened;
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
-    const body = await c.req.json<{ name?: string; active?: boolean; pattern?: string }>();
+    const body = await c.req.json<{ name?: unknown; active?: unknown; pattern?: unknown }>();
+    const text = (value: unknown, max: number) => value === undefined ? true : typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+    if (!text(body.name, 100) || !text(body.pattern, 200) || (body.active !== undefined && typeof body.active !== 'boolean')) {
+      return errorResponse('invalid_goal', 'Name, pattern and active must be a non-empty string (name up to 100, pattern up to 200) and a boolean', 400);
+    }
     await c.env.CORE.prepare(`
       UPDATE goals SET
         name = COALESCE(?, name),
@@ -427,8 +469,8 @@ export function registerApi(app: App): void {
         active = COALESCE(?, active)
       WHERE goal_id = ? AND sid = ?
     `).bind(
-      body.name ?? null,
-      body.pattern ?? null,
+      (body.name as string | undefined) ?? null,
+      (body.pattern as string | undefined) ?? null,
       typeof body.active === 'boolean' ? (body.active ? 1 : 0) : null,
       Number(c.req.param('id')),
       opened.site.sid
@@ -493,7 +535,9 @@ export function registerApi(app: App): void {
     if (opened instanceof Response) return opened;
     const denied = assertOwner(opened.principal);
     if (denied) return denied;
-    const body = await c.req.json<{ label?: string; kind?: string; allowed_origins?: string[] }>();
+    const body = await c.req.json<{ label?: string; kind?: string; allowed_origins?: unknown }>();
+    const origins = cleanOrigins(body.allowed_origins);
+    if (!origins) return errorResponse('invalid_origins', 'allowed_origins must be a list of up to 20 http or https origins', 400);
     const kind = body.kind === 'server' ? 'server' : 'read';
     const share = body.kind === 'share';
     const secret = generateToken(32);
@@ -511,7 +555,7 @@ export function registerApi(app: App): void {
       body.label || null,
       await sha256(secret),
       JSON.stringify(kind === 'server' ? ['server'] : share ? ['share'] : ['read']),
-      JSON.stringify(body.allowed_origins || []),
+      JSON.stringify(origins),
       now,
       share ? token : null
     ).run();
@@ -684,13 +728,10 @@ export function registerApi(app: App): void {
     const range = rangeFor(c.req.raw, opened.site);
     if (range instanceof Response) return range;
     const funnels = await listFunnels(c.env, opened.site);
-    const data = [];
-    for (const funnel of funnels) {
-      data.push({
-        ...funnel,
-        ...(await funnelReport(c.env, opened.site, funnel.steps, range.from, range.to)),
-      });
-    }
+    const data = await Promise.all(funnels.map(async (funnel) => ({
+      ...funnel,
+      ...(await funnelReport(c.env, opened.site, funnel.steps, range.from, range.to)),
+    })));
     return json(c.req.raw, opened.principal, { data });
   });
 

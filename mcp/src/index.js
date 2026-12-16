@@ -95,18 +95,57 @@ server.tool(
 
 server.tool(
   'wispstat_sources',
-  'Traffic sources / channels for a site (optional by=channel|source|campaign).',
+  'Traffic sources for a site, grouped by channel, source or campaign.',
   {
     site_id: z.string().optional(),
     from: z.string().optional(),
     to: z.string().optional(),
-    by: z.enum(['channel', 'source', 'campaign']).optional(),
+    level: z.enum(['channel', 'source', 'campaign']).optional().describe('Grouping, default channel'),
+    goal: z.number().optional().describe('Goal id: add conversions for that goal'),
   },
-  async ({ site_id, from, to, by }) => {
+  async ({ site_id, from, to, level, goal }) => {
     const site = siteOrDefault(site_id);
-    return textResult(await api(`/api/v1/sites/${site}/sources${qs({ from, to, by })}`));
+    return textResult(await api(`/api/v1/sites/${site}/sources${qs({ from, to, level, goal })}`));
   }
 );
+
+const range = {
+  site_id: z.string().optional().describe('Public site_id; defaults from env/key'),
+  from: z.string().optional().describe('YYYY-MM-DD'),
+  to: z.string().optional().describe('YYYY-MM-DD'),
+};
+
+function reportTool(name, description, path, shape = {}) {
+  server.tool(name, description, { ...range, ...shape }, async ({ site_id, ...params }) => {
+    const site = siteOrDefault(site_id);
+    return textResult(await api(`/api/v1/sites/${site}/${path}${qs(params)}`));
+  });
+}
+
+reportTool(
+  'wispstat_timeseries',
+  'A metric over time (one point per day or hour).',
+  'timeseries',
+  {
+    metric: z.enum(['pv', 'visitors', 'events', 'revenue']).optional().describe('Default pv'),
+    grain: z.enum(['day', 'hour']).optional().describe('Default day'),
+  }
+);
+reportTool(
+  'wispstat_breakdown',
+  'Top values of one dimension: path, entry, ref_host, country, lang, device, browser, os or event.',
+  'breakdown',
+  {
+    dim: z.enum(['path', 'entry', 'ref_host', 'country', 'lang', 'device', 'browser', 'os', 'event']).optional().describe('Default path'),
+    limit: z.number().optional().describe('1 to 100, default 20'),
+  }
+);
+reportTool('wispstat_goals', 'Goals and their conversions in the range.', 'goals');
+reportTool('wispstat_funnels', 'Funnels with the count at each step. Reads recent raw data only.', 'funnels');
+reportTool('wispstat_movers', 'Biggest gains and losses by page, referrer, country and channel against the previous period.', 'movers');
+reportTool('wispstat_anomalies', 'Days far from the same-weekday average, with the referrers behind them.', 'anomalies');
+reportTool('wispstat_landing', 'Entry pages with sessions, bounce rate and time, plus conversion by channel.', 'landing');
+reportTool('wispstat_attention', 'Busy pages where few readers scroll halfway.', 'attention');
 
 server.tool(
   'wispstat_live',
