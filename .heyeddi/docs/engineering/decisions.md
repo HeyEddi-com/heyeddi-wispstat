@@ -190,3 +190,23 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** The bundle grows by about 140 KB of font files, fetched only when used. Any new text in the accent colour should use --app-link.
 
+### 2026-12-15: wrangler.toml keeps resource IDs; setup patches them
+
+**Type:** decision
+
+**Context:** WS-32 wanted the real D1 and KV IDs out of the committed wrangler.toml.
+
+**Decision:** The IDs stay in the file. scripts/setup.mjs rewrites them through a tested pure function (scripts/lib/wrangler-toml.mjs), and the production deploy depends on them. Moving them to a gitignored file would make every deploy from a clean checkout need an extra step and risks deploying to the wrong database.
+
+**Consequences:** A fork that deploys without running setup would target the original IDs and fail on permissions, not leak data. A fresh-account run by a person is still needed to close WS-32.
+
+### 2026-12-15: User agent order decides device and OS
+
+**Type:** gotcha
+
+**Context:** WS-36 tests found iPhones counted as macOS, Android phones as Linux, iPads and Android tablets as mobile.
+
+**What bites:** Check tablets before phones and Android and iOS before Linux and macOS, because those agents contain the desktop names and the word Mobile.
+
+**Consequences:** Device and OS reports change for new data only. Past rollups keep the old values.
+

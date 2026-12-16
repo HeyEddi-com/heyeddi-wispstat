@@ -6,7 +6,8 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.1",
@@ -17,7 +18,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.4",
-    "typescript": "^5.6.2",
-    "vite": "^5.4.8"
+    "typescript": "^5.9.3",
+    "vite": "^5.4.8",
+    "vue-tsc": "^3.4.1"
   }
 }
