@@ -206,7 +206,7 @@ export async function timeseries(env: Env, site: Site, range: Range, metric: str
   return bucket(filled, grain);
 }
 
-function fillDays(from: string, to: string, rows: Array<{ day: string; value: number }>) {
+export function fillDays(from: string, to: string, rows: Array<{ day: string; value: number }>) {
   const values = new Map(rows.map((row) => [row.day, Number(row.value) || 0]));
   const filled: Array<{ day: string; value: number }> = [];
   let day = from;
@@ -219,7 +219,7 @@ function fillDays(from: string, to: string, rows: Array<{ day: string; value: nu
   return filled;
 }
 
-function bucket(rows: Array<{ day: string; value: number }>, grain: string) {
+export function bucket(rows: Array<{ day: string; value: number }>, grain: string) {
   if (grain === 'day') return rows.map((row) => ({ t: row.day, value: row.value }));
   const groups = new Map<string, number>();
   for (const row of rows) {

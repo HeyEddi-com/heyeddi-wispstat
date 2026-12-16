@@ -30,6 +30,7 @@ Order is by user pain first, then cost. Each item names what "done" means and th
 - WS-23: branch `feat/funnels-range` (funnel step counts rolled up per day, read with the live days; the page says where counts start). Visits and Live keep their raw-only window and already say so.
 - WS-27 to WS-31: branch `feat/dashboard-quality` (grouped navigation, one tab row per breakdown family, loading, empty and error states, 401 goes to login, deletes confirm, tables scroll in their card, AA text colour, visible focus, keyboard chart, fonts served from the Worker). The Retention view is removed; its API stays.
 - WS-33, 36 and the code part of WS-32: branch `chore/ci-setup` (CI runs lint, dashboard `vue-tsc`, a 2 KB tracker gzip budget and local migrations, with grep instead of rg; `npm run deploy` builds first; the R2 setup regex now matches; README setup rewritten; 15 new tests that also fixed iPhone, iPad, Android and a null body to /c/forget). Not done: a hand run on a fresh Cloudflare account, and moving IDs out of the committed toml (see the decision).
+- WS-21 phase 1: branch `feat/segments`. `filter=dim:value` on summary, timeseries, breakdown and sources; click a row in Pages/Audience/Events to filter; reads raw days only (about 3 days), says where data starts. Not done: 2-D rollups so a filter covers weeks, filters on movers, landing, anomalies, attention, funnels, visits.
 - The marketing site moved to its own repo, `wispstat-marketing`: branch `chore/marketing-split-docs`.
 
 ## P0: Data you can trust
