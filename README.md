@@ -89,6 +89,10 @@ Optional:
 
 Thin stdio MCP in `mcp/` that uses a site **read API key**. See `mcp/README.md`.
 
+### Account keys (made in the dashboard)
+
+Sign in, open **API keys** in the top bar, and create a key. It starts with `wsa_`, is shown once, and goes in the same `x-ws-service` header as the service key below. It has owner access: add sites (`POST /api/v1/sites`), read every site (`/api/v1/overview`, `/api/v1/sites/<id>/summary`), and make share links for iframes (`POST /api/v1/sites/<id>/api-keys` with `{"kind":"share"}`, then use `/embed/<site_id>?key=<key>`). Revoke a key from the same page. A key cannot make or revoke keys.
+
 ### Service key (server-to-server API)
 
 A login session is the only other way to create sites or read `/api/v1/overview`. A server that needs those calls (for example a platform that adds a site for each website it hosts) uses the service key.

@@ -240,3 +240,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** None while both lines stay.
 
+### 2026-12-16: Account keys reuse the x-ws-service header
+
+**Type:** decision
+
+**Context:** The owner wanted one key, made in the dashboard, that adds sites, reads numbers and makes iframe links. The SERVICE_KEY secret did this but needed wrangler.
+
+**Decision:** Keys starting wsa_ are stored as a hash in account_keys and accepted in x-ws-service with owner role under user id account:<id>. Only a signed-in person can make or revoke them. Up to 20 active.
+
+**Consequences:** A leaked key is owner access until revoked. No per-key scopes yet; add them if a narrower key is needed.
+

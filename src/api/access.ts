@@ -56,11 +56,37 @@ export const SERVICE_KEY_MIN_LENGTH = 32;
 /** User id recorded for requests made with the service key. */
 export const SERVICE_USER_ID = 'service';
 
+/** Account keys act as owner under the user id `account:<key_id>`. */
+export const ACCOUNT_KEY_PREFIX = 'account:';
+
+/** True for the service key and for account keys: a machine, not a person signed in. */
+export function isMachinePrincipal(principal: Principal): boolean {
+  return principal.kind === 'user' && (principal.userId === SERVICE_USER_ID || principal.userId.startsWith(ACCOUNT_KEY_PREFIX));
+}
+
+/** Looks a presented account key up by the hash of its secret. Returns its id, or null. */
+async function accountKeyId(env: Env, presented: string): Promise<string | null> {
+  const match = presented.match(/^wsa_([A-Za-z0-9_-]{8,64})$/);
+  if (!match) return null;
+  const row = await env.CORE.prepare('SELECT key_id, last_used_day FROM account_keys WHERE key_hash = ? AND revoked_at IS NULL')
+    .bind(await sha256(presented)).first<{ key_id: string; last_used_day: string | null }>();
+  if (!row) return null;
+  const day = new Date().toISOString().slice(0, 10);
+  // One write per key per day, so polling with a key does not queue writes in D1.
+  if (row.last_used_day !== day) {
+    await env.CORE.prepare('UPDATE account_keys SET last_used_day = ? WHERE key_id = ?').bind(day, row.key_id).run();
+  }
+  return row.key_id;
+}
+
 export async function requirePrincipal(request: Request, env: Env): Promise<Principal | Response> {
   const service = request.headers.get('x-ws-service');
   if (service !== null) {
-    if (!(await serviceKeyMatches(env, service))) return errorResponse('invalid_key', 'Invalid API key', 401);
-    return { kind: 'user', userId: SERVICE_USER_ID, role: 'owner', authTime: Math.floor(Date.now() / 1000) };
+    const now = Math.floor(Date.now() / 1000);
+    if (await serviceKeyMatches(env, service)) return { kind: 'user', userId: SERVICE_USER_ID, role: 'owner', authTime: now };
+    const keyId = await accountKeyId(env, service);
+    if (keyId) return { kind: 'user', userId: `${ACCOUNT_KEY_PREFIX}${keyId}`, role: 'owner', authTime: now };
+    return errorResponse('invalid_key', 'Invalid API key', 401);
   }
   const presented = request.headers.get('x-ws-key');
   if (presented) {

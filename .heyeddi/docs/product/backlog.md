@@ -32,6 +32,7 @@ Order is by user pain first, then cost. Each item names what "done" means and th
 - WS-33, 36 and the code part of WS-32: branch `chore/ci-setup` (CI runs lint, dashboard `vue-tsc`, a 2 KB tracker gzip budget and local migrations, with grep instead of rg; `npm run deploy` builds first; the R2 setup regex now matches; README setup rewritten; 15 new tests that also fixed iPhone, iPad, Android and a null body to /c/forget). Not done: a hand run on a fresh Cloudflare account, and moving IDs out of the committed toml (see the decision).
 - WS-21 phase 1: branch `feat/segments`. `filter=dim:value` on summary, timeseries, breakdown and sources; click a row in Pages/Audience/Events to filter; reads raw days only (about 3 days), says where data starts. Not done: 2-D rollups so a filter covers weeks, filters on movers, landing, anomalies, attention, funnels, visits.
 - WS-37 was already done (`heyeddi.com` is on Cloudflare). WS-38: branch `feat/custom-domain`, Worker served on `hey.heyeddi.com`; workers.dev stays.
+- Account keys: branch `fix/settings-links` (owner-level keys made on a dashboard page, same header as the service key, hashed in `account_keys`, migration 0012; Settings and API keys links on each Overview card).
 - The marketing site moved to its own repo, `wispstat-marketing`: branch `chore/marketing-split-docs`.
 
 ## P0: Data you can trust

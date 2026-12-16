@@ -27,6 +27,7 @@ import Settings from './views/site/Settings.vue';
 import Visits from './views/site/Visits.vue';
 import Heatmaps from './views/site/Heatmaps.vue';
 import Embed from './views/Embed.vue';
+import Account from './views/Account.vue';
 import Invite from './views/Invite.vue';
 import { authReady, authed, loadConfig, refreshAuth } from './lib/session';
 
@@ -34,9 +35,11 @@ const publicWhenClaimed = new Set(['/login', '/docs']);
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 16 } : { top: 0 }),
   routes: [
     { path: '/', component: Overview },
     { path: '/docs', component: Docs },
+    { path: '/account', component: Account },
     { path: '/instructions', redirect: '/docs' },
     { path: '/claim', component: Claim },
     { path: '/login', component: Login },
