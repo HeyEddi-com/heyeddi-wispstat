@@ -17,7 +17,19 @@ export function useRange() {
     end.setDate(end.getDate() - 6);
     return iso(end);
   });
-  const qs = computed(() => `from=${from.value}&to=${to.value}`);
+  /** One value to limit the reports to, as `dim:value` (for example `country:US`). */
+  const filter = computed(() => (typeof route.query.filter === 'string' ? route.query.filter : ''));
+  const filterQs = computed(() => (filter.value ? `&filter=${encodeURIComponent(filter.value)}` : ''));
+  const qs = computed(() => `from=${from.value}&to=${to.value}${filterQs.value}`);
+
+  function setFilter(dim: string, value: string) {
+    router.push({ query: { ...route.query, filter: `${dim}:${value}` } });
+  }
+
+  function clearFilter() {
+    const { filter: _drop, ...rest } = route.query;
+    router.push({ query: rest });
+  }
 
   function setRange(nextFrom: string, nextTo: string) {
     router.replace({ query: { ...route.query, from: nextFrom, to: nextTo } });
@@ -26,8 +38,11 @@ export function useRange() {
   /** A link that keeps the chosen range, so switching tabs does not reset it. */
   function linkTo(path: string) {
     const { from: f, to: t } = route.query;
-    return typeof f === 'string' && typeof t === 'string' ? { path, query: { from: f, to: t } } : path;
+    const query: Record<string, string> = {};
+    if (typeof f === 'string' && typeof t === 'string') { query.from = f; query.to = t; }
+    if (filter.value) query.filter = filter.value;
+    return Object.keys(query).length ? { path, query } : path;
   }
 
-  return { from, to, qs, setRange, linkTo };
+  return { from, to, qs, filter, setFilter, clearFilter, setRange, linkTo };
 }

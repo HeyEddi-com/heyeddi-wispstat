@@ -2,6 +2,7 @@
  * /api/v1 read and admin routes.
  */
 
+import { parseSegment, segmentBreakdown, segmentSources, segmentSummary, segmentTimeseries } from './segment';
 import type { Hono } from 'hono';
 import type { Env, Site } from '../lib/types';
 import { getConfig } from '../../wispstat.config';
@@ -346,6 +347,12 @@ export function registerApi(app: App): void {
     if (opened instanceof Response) return opened;
     const range = rangeFor(c.req.raw, opened.site);
     if (range instanceof Response) return range;
+    const seg = parseSegment(new URL(c.req.url));
+    if (seg instanceof Response) return seg;
+    if (seg) {
+      const { filter, ...data } = await segmentSummary(c.env, opened.site, range, seg);
+      return json(c.req.raw, opened.principal, { ...envelope(opened.site, range, data, null, 60), filter }, 200, 60);
+    }
     const data = await siteSummary(c.env, opened.site, range);
     return json(c.req.raw, opened.principal, envelope(opened.site, range, data, null, 60), 200, 60);
   });
@@ -388,6 +395,16 @@ export function registerApi(app: App): void {
     const range = rangeFor(c.req.raw, opened.site);
     if (range instanceof Response) return range;
     const url = new URL(c.req.url);
+    const seg = parseSegment(url);
+    if (seg instanceof Response) return seg;
+    if (seg) {
+      const metric = url.searchParams.get('metric') || 'pv';
+      const grain = url.searchParams.get('grain') || 'day';
+      if (!['pv', 'visitors', 'events', 'revenue'].includes(metric)) return errorResponse('invalid_metric', 'Unknown metric', 400);
+      if (!['hour', 'day', 'week', 'month'].includes(grain)) return errorResponse('invalid_grain', 'Unknown grain', 400);
+      const { points, filter } = await segmentTimeseries(c.env, opened.site, range, seg, metric, grain);
+      return json(c.req.raw, opened.principal, { ...envelope(opened.site, range, points, grain === 'hour' ? 'day' : grain, 60), filter }, 200, 60);
+    }
     const data = await timeseries(
       c.env,
       opened.site,
@@ -406,6 +423,13 @@ export function registerApi(app: App): void {
     if (range instanceof Response) return range;
     const url = new URL(c.req.url);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || '20')));
+    const seg = parseSegment(url);
+    if (seg instanceof Response) return seg;
+    if (seg) {
+      const out = await segmentBreakdown(c.env, opened.site, range, seg, url.searchParams.get('dim') || 'path', limit);
+      if (out instanceof Response) return out;
+      return json(c.req.raw, opened.principal, { ...envelope(opened.site, range, out.rows, null, 60), filter: out.filter }, 200, 60);
+    }
     const data = await breakdown(c.env, opened.site, range, url.searchParams.get('dim') || 'path', limit);
     if (data instanceof Response) return data;
     return json(c.req.raw, opened.principal, envelope(opened.site, range, data, null, 60), 200, 60);
@@ -418,6 +442,13 @@ export function registerApi(app: App): void {
     if (range instanceof Response) return range;
     const url = new URL(c.req.url);
     const goal = url.searchParams.get('goal');
+    const seg = parseSegment(url);
+    if (seg instanceof Response) return seg;
+    if (seg) {
+      const out = await segmentSources(c.env, opened.site, range, seg, url.searchParams.get('level') || 'channel');
+      if (out instanceof Response) return out;
+      return json(c.req.raw, opened.principal, { ...envelope(opened.site, range, out.rows, null, 60), filter: out.filter }, 200, 60);
+    }
     const data = await sources(c.env, opened.site, range, url.searchParams.get('level') || 'channel', goal ? Number(goal) : null);
     if (data instanceof Response) return data;
     return json(c.req.raw, opened.principal, envelope(opened.site, range, data, null, 60), 200, 60);

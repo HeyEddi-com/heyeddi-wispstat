@@ -15,17 +15,25 @@
         <button type="submit">Apply</button>
       </div>
     </form>
+    <p v-if="filter" class="filter-chip" role="status">
+      <span>Showing only visitors where <strong>{{ filterLabel }}</strong>. Applies to Overview, Sources, Pages, Audience and Events.</span>
+      <button type="button" @click="clearFilter">Clear filter</button>
+    </p>
     <router-view />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useRange } from '../lib/range';
 
 const route = useRoute();
-const { from, to, setRange, linkTo } = useRange();
+const { from, to, setRange, linkTo, filter, clearFilter } = useRange();
+const filterLabel = computed(() => {
+  const cut = filter.value.indexOf(':');
+  return `${filter.value.slice(0, cut).replace('_', ' ')} is ${filter.value.slice(cut + 1)}`;
+});
 const fromInput = ref(from.value);
 const toInput = ref(to.value);
 
@@ -79,6 +87,11 @@ function apply() {
 </script>
 
 <style scoped>
+.filter-chip {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+  margin: 0 0 1rem; padding: 0.55rem 0.9rem;
+  border: 1px solid var(--app-link); border-radius: 8px;
+}
 .nav-group { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .nav-label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--app-text-muted); margin-right: 0.25rem; }
 .back {

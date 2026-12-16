@@ -210,3 +210,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** Device and OS reports change for new data only. Past rollups keep the old values.
 
+### 2026-12-15: Segments read raw days only in phase 1
+
+**Type:** decision
+
+**Context:** WS-21 click-to-filter needs visitor-level links between a dimension and the numbers. Rollups hold none.
+
+**Decision:** A filter reads the raw per-day partitions (about 3 days) through the visit table and events. The response carries filter.covered_from and filter.partial and the dashboard shows it. Cards that cannot be filtered are hidden while a filter is on.
+
+**Consequences:** Filtered ranges beyond the raw window are partial. A later phase needs 2-D rollups, which cost extra D1 rows written per day.
+

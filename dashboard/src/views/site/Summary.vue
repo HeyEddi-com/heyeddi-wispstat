@@ -96,7 +96,9 @@
       </section>
     </div>
 
-    <section class="card movers">
+    <p v-if="filterNote" class="hint">{{ filterNote }}</p>
+
+    <section v-if="!filter" class="card movers">
       <h2>Top movers</h2>
       <p class="hint">Biggest changes against the previous period of the same length.</p>
       <div class="mover-grid">
@@ -117,7 +119,7 @@
       </div>
     </section>
 
-    <section v-if="anomalies.length" class="card anomalies">
+    <section v-if="!filter && anomalies.length" class="card anomalies">
       <h2>Unusual days</h2>
       <p class="hint">Days more than 30% away from the same weekday over the 4 weeks before.</p>
       <ul class="mover-list">
@@ -131,7 +133,7 @@
       </ul>
     </section>
 
-    <section class="card attention">
+    <section v-if="!filter" class="card attention">
       <h2>Pages readers leave early</h2>
       <p class="hint">Busy pages where fewer than 1 in 5 views scroll halfway. Counts closed days only, so today is left out.</p>
       <ul v-if="attention.length" class="mover-list">
@@ -146,7 +148,7 @@
       <p v-else class="empty">No page stands out. Short pages and pages with few views are skipped.</p>
     </section>
 
-    <section class="card landing">
+    <section v-if="!filter" class="card landing">
       <h2>Landing pages</h2>
       <p v-if="landing && !landing.enabled" class="empty">
         Sessions are off for this site. Turn them on in <router-link :to="linkTo(`/sites/${siteId}/settings`)">Settings</router-link> to see entry pages.
@@ -202,7 +204,8 @@ import Breakdown from './BreakdownList.vue';
 
 const route = useRoute();
 const siteId = computed(() => String(route.params.siteId));
-const { qs, linkTo, from: rangeFrom, to: rangeTo } = useRange();
+const { qs, filter, linkTo, from: rangeFrom, to: rangeTo } = useRange();
+const filterNote = ref('');
 const summary = ref<{
   visitors: number;
   pv: number;
@@ -276,7 +279,7 @@ async function load() {
   const id = route.params.siteId;
   try {
     const [sum, times, sources, moved, land, attn, anom] = await Promise.all([
-      api<{ data: typeof summary.value }>(`/api/v1/sites/${id}/summary?${qs.value}`),
+      api<{ data: typeof summary.value; filter?: { partial: boolean; covered_from: string | null } }>(`/api/v1/sites/${id}/summary?${qs.value}`),
       api<{ data: Array<{ t: string; value: number }> }>(`/api/v1/sites/${id}/timeseries?metric=${metric.value}&grain=day&${qs.value}`),
       api<{ data: Array<{ channel: string; visitors: number }> }>(`/api/v1/sites/${id}/sources?level=channel&${qs.value}`),
       api<{ data: typeof movers.value }>(`/api/v1/sites/${id}/movers?${qs.value}`),
@@ -289,6 +292,9 @@ async function load() {
     movers.value = moved.data;
     landing.value = land.data;
     summary.value = sum.data;
+    filterNote.value = sum.filter?.partial
+      ? `Filtered counts start ${sum.filter.covered_from ?? 'later than this range'}: only the last few days are kept per visitor. Change and trend figures are not available while filtered.`
+      : filter.value ? 'Change and trend figures are not available while filtered.' : '';
     series.value = times.data.map((point) => ({
       label: dayLabel(String(point.t)),
       value: Number(point.value) || 0,
