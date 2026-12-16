@@ -58,7 +58,10 @@ D1_CORE_DATABASE_ID = "6906ae0c-5821-4e92-b927-15796e229647"
 # PUBLIC_BASE_URL = "https://heyeddi-wispstat.heyeddi.workers.dev"
 
 DEFAULT_TZ = "UTC"
-# App + API + /ws.js stay on *.workers.dev. Marketing is Firebase (wispstat.heyeddi.com).
+# App, API and /ws.js are served on hey.heyeddi.com (first-party for HeyEddi sites) and still on
+# *.workers.dev. The host avoids "stats" and "analytics", which ad blockers match.
+# Marketing is Firebase (wispstat.heyeddi.com).
+# Self-hosters: delete this block, or set your own zone and host. A custom domain needs the zone on Cloudflare.
 
 # Secrets (set via wrangler secret put or Deploy button)
 # SETUP_TOKEN - required for first-run claim
@@ -70,3 +73,7 @@ DEFAULT_TZ = "UTC"
 # FIREBASE_PROJECT_ID - optional; invite the email first
 # ACCESS_TEAM_DOMAIN + ACCESS_AUD - optional Cloudflare Access
 # SERVICE_KEY - optional; owner access for a server via x-ws-service (>= 32 chars)
+
+[[routes]]
+pattern = "hey.heyeddi.com"
+custom_domain = true

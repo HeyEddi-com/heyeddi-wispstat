@@ -6,9 +6,10 @@
 | Host | Role |
 |------|------|
 | `https://wispstat.heyeddi.com` | Marketing (Firebase Hosting, site `wispstat`) |
-| `https://heyeddi-wispstat.heyeddi.workers.dev` | App, API, `/ws.js` (Cloudflare Worker) |
+| `https://hey.heyeddi.com` | App, API, `/ws.js` (Cloudflare Worker custom domain, first-party for HeyEddi sites) |
+| `https://heyeddi-wispstat.heyeddi.workers.dev` | Same Worker, kept so existing snippets keep working |
 
-Apex `heyeddi.com` DNS is on **GCP Cloud DNS** today.
+`heyeddi.com` DNS is on **Cloudflare** (nameservers `carter` and `heather`). The custom domain record is created by `wrangler deploy` from the `[[routes]]` block in `wrangler.toml`; `scripts/setup.mjs` removes that block for forks.
 
 **Planned (2026-11-16):** move the whole zone to Cloudflare (free plan) so the Worker can serve the app and tracker from `heyeddi.com` hosts, first-party for HeyEddi sites. `heyeddi-infra/cloudflare-dns.tf` mirrors every record as DNS-only and is planned but not applied. Steps: apply the Cloudflare resources, check records with `dig`, set the nameservers at Namesilo, then remove the GCP zone. DNSSEC is off, so there's no DS record to clear. Tracked as backlog WS-37 and WS-38.
 
@@ -51,5 +52,5 @@ If CLI says “Failed to get Firebase project” without that env: either use `n
 ## Tracker
 
 ```html
-<script defer src="https://heyeddi-wispstat.heyeddi.workers.dev/ws.js" data-site="s_…"></script>
+<script defer src="https://hey.heyeddi.com/ws.js" data-site="s_…"></script>
 ```

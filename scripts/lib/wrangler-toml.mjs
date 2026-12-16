@@ -26,6 +26,9 @@ export function patchWranglerToml(toml, { coreId, ingestId, kvId, coreDatabaseId
     );
   }
 
+  // The committed file serves the HeyEddi demo host. Someone else's account does not own that zone.
+  out = out.replace(/\n?\[\[routes\]\]\npattern = "hey\.heyeddi\.com"\ncustom_domain = true\n?/, '\n');
+
   if (coreDatabaseIdVar) {
     if (/D1_CORE_DATABASE_ID\s*=/.test(out)) {
       out = out.replace(/D1_CORE_DATABASE_ID\s*=\s*"[^"]*"/, `D1_CORE_DATABASE_ID = "${coreId}"`);
