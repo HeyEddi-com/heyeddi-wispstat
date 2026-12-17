@@ -8,6 +8,7 @@ import type { Env, Site } from '../lib/types';
 import { dayFromSuffix, listEventPartitions, partitionTables, suffixFromDay } from '../lib/partitions';
 import { errorResponse } from '../lib/utils';
 import { bucket, fillDays, type Range } from './queries';
+import { rolledBreakdown, rolledTotals, type RolledCoverage } from './segment-rolled';
 
 export interface Segment {
   dim: string;
@@ -75,12 +76,16 @@ export interface SegmentNote {
   covered_from: string | null;
   /** True when the range reaches back past that day. */
   partial: boolean;
+  /** True when older days keep only the biggest values and this value was not among them on some day, so it may read low. */
+  capped: boolean;
 }
 
-function note(seg: Segment, range: Range, days: Array<{ day: string }>): SegmentNote {
-  const first = days[0]?.day ?? null;
-  return { dim: seg.dim, value: seg.value, covered_from: first, partial: first == null || first > range.from };
+function note(seg: Segment, range: Range, days: Array<{ day: string }>, rolled: RolledCoverage = { days: [], capped: false }): SegmentNote {
+  const first = [...days.map((d) => d.day), ...rolled.days].sort()[0] ?? null;
+  return { dim: seg.dim, value: seg.value, covered_from: first, partial: first == null || first > range.from, capped: rolled.capped };
 }
+
+const liveSet = (days: Array<{ day: string }>) => new Set(days.map((d) => d.day));
 
 interface DayTotals { pv: number; events: number; visitors: number; conversions: number; converters: number; value_x100: number }
 
@@ -110,6 +115,10 @@ export async function segmentSummary(env: Env, site: Site, range: Range, seg: Se
     const t = await dayTotals(env, site.sid, seg, day);
     sum.pv += t.pv; sum.events += t.events; sum.visitors += t.visitors; sum.conversions += t.conversions; sum.value_x100 += t.value_x100;
   }
+  const rolled = await rolledTotals(env, site.sid, seg, range, liveSet(days));
+  for (const t of rolled.byDay.values()) {
+    sum.pv += t.pv; sum.events += t.events; sum.visitors += t.visitors; sum.conversions += t.conversions; sum.value_x100 += t.value_x100;
+  }
   const revenue = sum.value_x100 / 100;
   const currency = (site.reporting_currency || site.currency || 'USD').toUpperCase();
   const none = { visitors: null, pv: null, events: null, conversions: null, revenue: null };
@@ -119,7 +128,7 @@ export async function segmentSummary(env: Env, site: Site, range: Range, seg: Se
     previous: { visitors: 0, pv: 0, events: 0, conversions: 0, revenue: 0 },
     delta: none,
     sessions: null,
-    filter: note(seg, range, days),
+    filter: note(seg, range, days, rolled.coverage),
   };
 }
 
@@ -131,9 +140,14 @@ export async function segmentTimeseries(env: Env, site: Site, range: Range, seg:
     const value = metric === 'visitors' ? t.visitors : metric === 'events' ? t.events : metric === 'revenue' ? t.value_x100 / 100 : t.pv;
     values.push({ day: day.day, value });
   }
+  const rolled = await rolledTotals(env, site.sid, seg, range, liveSet(days));
+  for (const [day, t] of rolled.byDay) {
+    values.push({ day, value: metric === 'visitors' ? t.visitors : metric === 'events' ? t.events : metric === 'revenue' ? t.value_x100 / 100 : t.pv });
+  }
+  values.sort((a, b) => (a.day < b.day ? -1 : 1));
   // The hour grain is not available for a segment, so it falls back to days.
   const filled = fillDays(range.from, range.to, values);
-  return { points: bucket(filled, grain === 'hour' ? 'day' : grain), filter: note(seg, range, days) };
+  return { points: bucket(filled, grain === 'hour' ? 'day' : grain), filter: note(seg, range, days, rolled.coverage) };
 }
 
 export async function segmentBreakdown(env: Env, site: Site, range: Range, seg: Segment, dim: string, limit: number) {
@@ -172,8 +186,10 @@ export async function segmentBreakdown(env: Env, site: Site, range: Range, seg: 
       for (const row of rows.results) add(row.k, row.pv, row.visitors, row.events);
     }
   }
+  const rolled = await rolledBreakdown(env, site.sid, seg, range, liveSet(days), dim);
+  for (const row of rolled?.rows ?? []) add(row.k, row.pv, row.visitors, row.events);
   const rows = [...totals.values()].sort((a, b) => b.pv - a.pv || b.visitors - a.visitors).slice(0, limit);
-  return { rows, filter: note(seg, range, days) };
+  return { rows, filter: note(seg, range, days, rolled?.coverage) };
 }
 
 export async function segmentSources(env: Env, site: Site, range: Range, seg: Segment, level: string) {
@@ -208,6 +224,17 @@ export async function segmentSources(env: Env, site: Site, range: Range, seg: Se
       merged.set(key, current);
     }
   }
+  let rolled: RolledCoverage | undefined;
+  if (level === 'channel') {
+    const fromRollup = await rolledBreakdown(env, site.sid, seg, range, liveSet(days), 'channel');
+    rolled = fromRollup?.coverage;
+    for (const row of fromRollup?.rows ?? []) {
+      const current = merged.get(row.k) || { channel: row.k, source: '', medium: '', campaign: '', visitors: 0, pv: 0, converters: 0, conversions: 0, value_x100: 0 };
+      current.visitors += row.visitors; current.pv += row.pv; current.converters += row.converters;
+      current.conversions += row.conversions; current.value_x100 += row.value_x100;
+      merged.set(row.k, current);
+    }
+  }
   const rows = [...merged.values()].map((row) => {
     const revenue = row.value_x100 / 100;
     return {
@@ -217,5 +244,5 @@ export async function segmentSources(env: Env, site: Site, range: Range, seg: Se
       conversions: row.conversions, value: revenue, revenue_per_visitor: row.visitors ? revenue / row.visitors : 0,
     };
   }).sort((a, b) => b.visitors - a.visitors);
-  return { rows, filter: note(seg, range, days) };
+  return { rows, filter: note(seg, range, days, rolled) };
 }

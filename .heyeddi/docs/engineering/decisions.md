@@ -250,3 +250,13 @@ Engineering ADRs: separate from the **Design Decision log** in `.heyeddi/design.
 
 **Consequences:** A leaked key is owner access until revoked. No per-key scopes yet; add them if a narrower key is needed.
 
+### 2026-12-16: Segment rollups keep the top 10 values of four dimensions
+
+**Type:** decision
+
+**Context:** Click-to-filter reads raw days only (about 3 days). Longer ranges need a rollup that links a filter value to the numbers.
+
+**Decision:** segment_daily stores, per closed day, totals for the 10 biggest values of country, device, channel and path, and for each a top 10 breakdown by the other three plus path. A cap row records how many values existed that day, so a reader can say a small value may read low. Rows are inserted through json_each, 250 per statement. Other filter dimensions stay raw-only.
+
+**Consequences:** At most about 1,300 rows written per site per day, about $0.04 per site per month on paid D1 and under 2% of the free daily write allowance per site. The primary key is the only index. Days before this deploy are covered only while their raw partition still exists.
+

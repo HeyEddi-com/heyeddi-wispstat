@@ -199,6 +199,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Chart from '../../components/Chart.vue';
 import { ApiError, api } from '../../lib/api';
+import { filterNote as filterText, type FilterInfo } from '../../lib/filter-note';
 import { useRange } from '../../lib/range';
 import Breakdown from './BreakdownList.vue';
 
@@ -279,7 +280,7 @@ async function load() {
   const id = route.params.siteId;
   try {
     const [sum, times, sources, moved, land, attn, anom] = await Promise.all([
-      api<{ data: typeof summary.value; filter?: { partial: boolean; covered_from: string | null } }>(`/api/v1/sites/${id}/summary?${qs.value}`),
+      api<{ data: typeof summary.value; filter?: FilterInfo }>(`/api/v1/sites/${id}/summary?${qs.value}`),
       api<{ data: Array<{ t: string; value: number }> }>(`/api/v1/sites/${id}/timeseries?metric=${metric.value}&grain=day&${qs.value}`),
       api<{ data: Array<{ channel: string; visitors: number }> }>(`/api/v1/sites/${id}/sources?level=channel&${qs.value}`),
       api<{ data: typeof movers.value }>(`/api/v1/sites/${id}/movers?${qs.value}`),
@@ -292,9 +293,8 @@ async function load() {
     movers.value = moved.data;
     landing.value = land.data;
     summary.value = sum.data;
-    filterNote.value = sum.filter?.partial
-      ? `Filtered counts start ${sum.filter.covered_from ?? 'later than this range'}: only the last few days are kept per visitor. Change and trend figures are not available while filtered.`
-      : filter.value ? 'Change and trend figures are not available while filtered.' : '';
+    const covers = filterText(sum.filter);
+    filterNote.value = filter.value ? `${covers} Change and trend figures are not available while filtered.`.trim() : '';
     series.value = times.data.map((point) => ({
       label: dayLabel(String(point.t)),
       value: Number(point.value) || 0,

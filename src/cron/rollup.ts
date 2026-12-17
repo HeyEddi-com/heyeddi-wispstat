@@ -5,6 +5,7 @@
 
 import { HEAT_PATHS_PER_DAY, parseHeatName } from '../api/heatmap';
 import { funnelRowsForDay } from './funnels';
+import { segmentInserts, segmentRowsForDay } from './segments';
 import { propRowsForDay, utmArgRowsForDay } from './utm';
 import type { Env } from '../lib/types';
 import { shiftDate } from '../lib/dates';
@@ -162,6 +163,7 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
     env.CORE.prepare('DELETE FROM utm_args_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
     env.CORE.prepare('DELETE FROM props_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
     env.CORE.prepare('DELETE FROM funnel_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
+    env.CORE.prepare('DELETE FROM segment_daily WHERE sid = ? AND day = ?').bind(site.sid, day),
   ];
 
   if (exists) {
@@ -307,6 +309,8 @@ export async function closeDay(env: Env, site: SiteRow, day: string): Promise<vo
         INSERT INTO funnel_daily (sid, funnel_id, day, step, visitors) VALUES (?, ?, ?, ?, ?)
       `).bind(site.sid, row.funnel_id, day, row.step, row.visitors));
     }
+
+    statements.push(...segmentInserts(env, site.sid, day, await segmentRowsForDay(env, site.sid, day)));
 
     // The busiest paths are chosen in SQL, so at most HEAT_PATHS_PER_DAY paths (and a bounded
     // number of cells each) are ever read, however many paths the site has.

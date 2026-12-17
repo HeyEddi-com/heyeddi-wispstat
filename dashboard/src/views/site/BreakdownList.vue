@@ -18,6 +18,7 @@
 import { onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError, api } from '../../lib/api';
+import { filterNote, type FilterInfo } from '../../lib/filter-note';
 import { useRange } from '../../lib/range';
 
 const props = defineProps<{ title: string; dim: string }>();
@@ -32,13 +33,11 @@ async function load() {
   error.value = '';
   loaded.value = false;
   try {
-    const body = await api<{ data: typeof rows.value; filter?: { partial: boolean; covered_from: string | null } }>(
+    const body = await api<{ data: typeof rows.value; filter?: FilterInfo }>(
       `/api/v1/sites/${route.params.siteId}/breakdown?dim=${props.dim}&${qs.value}`
     );
     rows.value = body.data || [];
-    note.value = body.filter?.partial
-      ? `Filtered counts start ${body.filter.covered_from ?? 'later than this range'}: only the last few days are kept per visitor.`
-      : '';
+    note.value = filterNote(body.filter);
   } catch (err) {
     rows.value = [];
     error.value = err instanceof ApiError ? err.message : 'Could not load this breakdown';
