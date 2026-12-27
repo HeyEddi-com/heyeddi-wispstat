@@ -136,6 +136,12 @@ Findings come from reading the code. Check each one against the running app (loc
 | WS-35f | Consent pepper falls back to `SETUP_TOKEN`. | `src/collector/index.ts:220` |
 | WS-35g | `payload.p` isn't type-checked (non-string → 500), goal PATCH and `allowed_origins` aren't validated. | `src/collector/index.ts`, `src/api/routes.ts` |
 
+## Deferred (decided 2026-12-17)
+
+- WS-13 self-hosted heatmap screenshots: skipped. It needs R2, and the owner chose not to enable R2 (it needs a card on file; no surprise-billing risk wanted). The heatmap keeps the `mshots` preview. Reopen if R2 is turned on.
+- Nightly D1 backup to R2: skipped for the same reason. `wrangler.toml` keeps `[[r2_buckets]]` commented out. D1 Time Travel covers restores meanwhile.
+- WS-32 hand run on a fresh Cloudflare account: deferred. It tests the README for other self-hosters. Reopen when others will deploy Wispstat.
+
 ## Later
 
 - Import from Plausible or Google Analytics CSV
