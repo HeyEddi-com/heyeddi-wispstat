@@ -16,3 +16,8 @@ declare module '*.toml?raw' {
   const value: string;
   export default value;
 }
+
+declare module "*.html?raw" {
+  const content: string;
+  export default content;
+}
